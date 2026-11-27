@@ -181,12 +181,14 @@ Object.assign(POSApp.prototype, {
       ),
     );
     document.getElementById("goalBar").style.width = pct + "%";
-    document.getElementById("goalBar").textContent = pct >= 10 ? pct + "%" : "";
+    document.getElementById("goalBar").textContent = "";
+    const gp = document.getElementById("goalPct");
+    if (gp) gp.textContent = pct + "%";
     const gm = document.getElementById("goalMessage");
-    if (pct >= 100) gm.textContent = "🎉 ¡Meta alcanzada!";
-    else if (pct >= 75) gm.textContent = "💪 ¡Casi!";
-    else if (pct >= 50) gm.textContent = "👍 Vas bien";
-    else gm.textContent = "🚀 ¡A vender!";
+    if (pct >= 100) gm.textContent = "¡Meta alcanzada!";
+    else if (pct >= 75) gm.textContent = "¡Casi llegas!";
+    else if (pct >= 50) gm.textContent = "Vas bien";
+    else gm.textContent = "A vender";
   },
 
   renderActivityLog() {

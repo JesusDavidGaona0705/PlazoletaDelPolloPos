@@ -21,7 +21,7 @@ const PWA = (() => {
         const notify = () => {
           if (reg.waiting && navigator.serviceWorker.controller)
             Toast.info(
-              "🔄 Hay una versión nueva. Se aplicará al cerrar y volver a abrir la app",
+              "Hay una versión nueva. Se aplicará al cerrar y volver a abrir la app",
             );
         };
         notify();

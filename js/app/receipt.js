@@ -227,14 +227,22 @@ Object.assign(POSApp.prototype, {
     }
     const pending = sale.status !== "pagado";
     document.getElementById("saleDoneTitle").textContent = pending
-      ? "🕒 Venta pendiente guardada"
-      : "✅ Venta registrada";
+      ? "Venta pendiente guardada"
+      : "Venta registrada";
     document.getElementById("saleDoneInfo").innerHTML = `
-      <div style="font-size:.75rem;color:var(--tx2)">${
+      <div class="done-meta">${
         sale.number ? "Factura No. " + String(sale.number).padStart(6, "0") : ""
       } · ${Utils.sanitizeInput(sale.customer || "")}</div>
-      <div style="font-size:1.6rem;font-weight:700;color:var(--primary)">${Utils.formatCurrency(sale.total)}</div>
-      <div style="font-size:.9rem;margin-top:.25rem">¿Imprimir la factura?</div>`;
+      <div class="done-total num">${Utils.formatCurrency(sale.total)}</div>
+      <div class="done-ask">¿Imprimir la factura?</div>`;
+    /* El círculo con la palomita se dibuja cada vez que se abre */
+    const dm = document.querySelector("#saleDoneModal .modal");
+    if (dm) {
+      dm.classList.toggle("is-pending", pending);
+      dm.classList.remove("show-done");
+      void dm.offsetWidth;
+      dm.classList.add("show-done");
+    }
     this.showModal("saleDoneModal");
     setTimeout(() => document.getElementById("saleDonePrintBtn")?.focus(), 80);
   },

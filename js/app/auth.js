@@ -177,6 +177,12 @@ Object.assign(POSApp.prototype, {
     rb.className = `role-badge ${this.currentRole}`;
     document.getElementById("welcomeRole").textContent =
       this.currentRole === "admin" ? "Modo Administrador" : "Modo Empleado";
+    const hr = new Date().getHours();
+    document.getElementById("welcomeGreet").textContent =
+      hr < 12 ? "¡Buen día!" : hr < 19 ? "¡Buenas tardes!" : "¡Buenas noches!";
+    const who = this.currentRole === "admin" ? "Administrador" : "Empleado";
+    document.getElementById("navWho").textContent = who;
+    document.getElementById("navAvatar").textContent = who.charAt(0);
     document
       .querySelectorAll(".admin-only")
       .forEach(
@@ -194,31 +200,47 @@ Object.assign(POSApp.prototype, {
 
   buildNavigation() {
     const n = document.getElementById("navItems");
-    if (this.currentRole === "employee") {
-      n.innerHTML = `<button
-          class="nav-item active"
-          data-section="home"><i class="fas fa-home"></i><span>Inicio</span></button><button
-          class="nav-item"
-          data-section="sell"><i class="fas fa-shopping-cart"></i><span>Vender</span></button>`;
-    } else {
-      n.innerHTML = `<button
-          class="nav-item active"
-          data-section="home"><i class="fas fa-home"></i><span>Inicio</span></button><button
-          class="nav-item"
-          data-section="sell"><i class="fas fa-shopping-cart"></i><span>Vender</span></button><button
-          class="nav-item"
-          data-section="cash"><i class="fas fa-cash-register"></i><span>Caja</span><span
-          class="nav-badge"
-          id="pendingBadge"
-          style="display:none">0</span></button><button
-          class="nav-item"
-          data-section="products"><i class="fas fa-utensils"></i><span>Prod.</span></button><button
-          class="nav-item"
-          data-section="reports"><i class="fas fa-chart-bar"></i><span>Reportes</span></button>`;
-    }
+    const item = (section, icon, label, extra = "", cls = "") =>
+      `<button class="nav-item${section === "home" ? " active" : ""}${cls}" data-section="${section}"><span class="pill"><i class="${icon}"></i></span><span>${label}</span>${extra}</button>`;
+    const badge =
+      '<span class="nav-badge" id="pendingBadge" style="display:none">0</span>';
+    const items =
+      this.currentRole === "employee"
+        ? item("home", "fas fa-home", "Inicio") +
+          item("sell", "fas fa-shopping-cart", "Vender")
+        : item("home", "fas fa-home", "Inicio") +
+          item("sell", "fas fa-shopping-cart", "Vender") +
+          item("cash", "fas fa-cash-register", "Caja", badge) +
+          item("products", "fas fa-utensils", "Productos") +
+          item("reports", "fas fa-chart-bar", "Reportes") +
+          item("clients", "fas fa-users", "Clientes", "", " nav-desktop-only");
+    n.innerHTML = '<span class="nav-indicator" id="navIndicator"></span>' + items;
     n.querySelectorAll(".nav-item").forEach((i) =>
       i.addEventListener("click", () => this.showSection(i.dataset.section)),
     );
+    if (!this._navResizeBound) {
+      this._navResizeBound = true;
+      window.addEventListener("resize", () => this.moveNavIndicator(false));
+      if (document.fonts && document.fonts.ready)
+        document.fonts.ready.then(() => this.moveNavIndicator(false));
+    }
+    this.moveNavIndicator(false);
+  },
+
+  /* El resaltado del menú se desliza hasta la sección activa. */
+  moveNavIndicator(animate = true) {
+    const ind = document.getElementById("navIndicator");
+    const a = document.querySelector("#navItems .nav-item.active");
+    if (!ind || !a) return;
+    if (!animate) ind.style.transition = "none";
+    if (window.innerWidth >= 1024)
+      ind.style.transform = `translateY(${a.offsetTop}px)`;
+    else
+      ind.style.transform = `translateX(${a.offsetLeft + a.offsetWidth / 2 - ind.offsetWidth / 2}px)`;
+    if (!animate) {
+      void ind.offsetWidth;
+      ind.style.transition = "";
+    }
   },
 
   showSection(name) {
@@ -251,7 +273,18 @@ Object.assign(POSApp.prototype, {
       document.getElementById(id).classList.add("active");
       this.state.currentSection = name;
       document.body.dataset.section = name;
+      const titles = {
+        home: "Inicio",
+        sell: "Vender",
+        cash: "Caja",
+        products: "Productos",
+        reports: "Reportes",
+        clients: "Clientes",
+      };
+      const pt = document.getElementById("pageTitle");
+      if (pt) pt.textContent = titles[name] || "";
     }
+    this.moveNavIndicator(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
     this.render();
     setTimeout(() => setupMoneyInputs(), 50);

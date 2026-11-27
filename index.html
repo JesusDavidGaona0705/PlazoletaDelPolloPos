@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="es" data-theme="dark">
+<html lang="es" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#f59e0b" />
-    <title>🍗 La Plazoleta del Pollo - POS</title>
+    <meta name="theme-color" content="#facc15" />
+    <title>La Plazoleta del Pollo · POS</title>
     <meta
       name="description"
       content="Sistema de punto de venta para La Plazoleta del Pollo: ventas, inventario de pollos, caja y reportes, con sincronización entre dispositivos."
@@ -15,22 +15,8 @@
     <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png" />
     <link rel="shortcut icon" href="icons/favicon-64.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
-    <link
-      rel="stylesheet"
-      href="vendor/fa/css/all.min.css"
-      onerror="
-        this.onerror = null;
-        this.href = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css';
-      "
-    />
-    <link
-      rel="stylesheet"
-      href="vendor/inter/inter.css"
-      onerror="
-        this.onerror = null;
-        this.href = 'https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.8/index.min.css';
-      "
-    />
+    <link rel="stylesheet" href="vendor/geist/geist.css" />
+    <link rel="stylesheet" href="vendor/lucide/icons.css" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="css/styles.css" />
   </head>
@@ -43,9 +29,9 @@
 
     <div class="login-screen" id="loginScreen">
       <div class="login-card">
-        <div class="login-logo">🍗</div>
-        <div class="login-title">La Plazoleta del Pollo</div>
-        <div class="login-subtitle">Sistema POS Pro</div>
+        <div class="login-logo"><img src="icons/logo-plazoleta.png" alt="La Plazoleta del Pollo" /></div>
+        <div class="login-title">Bienvenido</div>
+        <div class="login-subtitle">Elige cómo vas a entrar</div>
         <button class="login-role-btn" onclick="app.loginAs('employee')">
           <div class="login-role-icon employee"><i class="fas fa-user"></i></div>
           <div class="login-role-info">
@@ -98,7 +84,7 @@
             style="color: var(--danger); font-size: 0.8rem; margin-bottom: 0.5rem; display: none"
           ></div>
           <button class="btn btn-primary btn-block" id="accBtn" onclick="Cloud.signInFromForm()">
-            🔓 Entrar</button
+            <i class="fas fa-lock"></i> Entrar</button
           ><button
             class="btn btn-outline btn-block"
             onclick="Cloud.resetFromForm()"
@@ -126,11 +112,11 @@
             id="loginPasswordError"
             style="color: var(--danger); font-size: 0.8rem; margin-bottom: 0.5rem; display: none"
           >
-            ❌ Contraseña incorrecta
+            Contraseña incorrecta
           </div>
-          <button class="btn btn-primary btn-block" onclick="app.confirmLogin()">🔓 Ingresar</button>
+          <button class="btn btn-primary btn-block" onclick="app.confirmLogin()"><i class="fas fa-lock"></i> Ingresar</button>
           <button class="btn btn-outline btn-block" onclick="app.cancelLogin()" style="margin-top: 0.4rem">
-            ← Volver
+            <i class="fas fa-chevron-left"></i> Volver
           </button>
         </div>
       </div>
@@ -141,15 +127,22 @@
       <p style="margin-top: 0.75rem; font-weight: 600; font-size: 0.9rem">Cargando...</p>
     </div>
     <div class="toast-container" id="toastContainer"></div>
-    <div class="backup-indicator" id="backupIndicator">💾 Backup</div>
+    <div class="backup-indicator" id="backupIndicator">Copia guardada</div>
 
     <header class="header">
       <div class="header-content">
-        <div class="logo"><span>🍗</span><span>La Plazoleta</span></div>
+        <div class="logo">
+          <img src="icons/logo-plazoleta.png" alt="La Plazoleta del Pollo" />
+          <span class="crumb" id="pageTitle">Inicio</span>
+        </div>
         <div class="header-stats">
           <span class="role-badge" id="roleBadge">Empleado</span>
-          <div class="stat-badge"><i class="fas fa-fire"></i><span id="headerAsados">0</span></div>
-          <div class="stat-badge"><i class="fas fa-drumstick-bite"></i><span id="headerCrudos">0</span></div>
+          <div class="stat-badge" title="Pollos asados disponibles" aria-label="Pollos asados disponibles">
+            <i class="fas fa-fire"></i><b id="headerAsados">0</b><span class="stat-label">asados</span>
+          </div>
+          <div class="stat-badge" title="Pollos crudos" aria-label="Pollos crudos">
+            <i class="ic ic-snowflake" style="color: #0284c7"></i><b id="headerCrudos">0</b><span class="stat-label">crudos</span>
+          </div>
           <button
             class="theme-toggle"
             id="cloudBtn"
@@ -159,7 +152,7 @@
           >
             <i class="fas fa-cloud"></i><span class="cloud-dot connecting" id="cloudDot"></span>
           </button>
-          <button class="theme-toggle" id="themeToggle" aria-label="Tema"><i class="fas fa-moon"></i></button>
+          <button class="theme-toggle" id="themeToggle" aria-label="Cambiar tema" title="Cambiar tema"><i class="fas fa-moon"></i></button>
           <button class="logout-btn" onclick="app.logout()" title="Salir" aria-label="Salir">
             <i class="fas fa-sign-out-alt"></i>
           </button>
@@ -168,181 +161,166 @@
     </header>
 
     <main class="main-content">
-      <section class="section active" id="homeSection">
+                  <section class="section active" id="homeSection">
         <div class="welcome-card">
-          <h2>¡Buen día! 👋</h2>
+          <h2 id="welcomeGreet">¡Buen día!</h2>
           <div id="welcomeRole">Modo Empleado</div>
         </div>
 
-        <button
-          class="btn btn-outline btn-block admin-only mb-2"
-          onclick="app.openReceiptSettings()"
-          style="margin-bottom: 0.6rem"
-        >
-          🧾 Ajustes de factura
-        </button>
-        <div class="card mb-2" id="goalCard">
-          <div class="flex-between">
-            <h3 style="font-size: 0.9rem">🎯 Meta del Día</h3>
-            <button
-              class="btn btn-sm btn-outline admin-only"
-              onclick="app.showModal('goalModal')"
-              style="min-height: 32px; padding: 0.3rem 0.6rem"
-            >
-              <i class="fas fa-edit"></i>
-            </button>
-          </div>
-          <div style="display: flex; justify-content: space-between; font-size: 0.75rem; margin-top: 0.35rem">
-            <span>Vendidos: <strong id="goalCurrent">0</strong></span>
-            <span>Meta: <strong id="goalTarget">0</strong></span>
-          </div>
-          <div class="goal-progress">
-            <div class="goal-progress-bar" id="goalBar" style="width: 0%">0%</div>
-          </div>
-          <div
-            id="goalMessage"
-            style="font-size: 0.7rem; color: var(--tx2); margin-top: 0.35rem; text-align: center"
-          ></div>
-        </div>
-
-        <div class="card mb-2">
-          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem">🐔 Inventario Pollos</h3>
-          <div class="chicken-inventory-grid">
-            <div class="chicken-card raw">
-              <div class="chicken-emoji">🥩</div>
-              <div class="chicken-label">Crudos</div>
-              <div class="chicken-count" id="homeCrudos">0</div>
-            </div>
-            <div class="chicken-card cooked">
-              <div class="chicken-emoji">🔥</div>
-              <div class="chicken-label">Asados</div>
-              <div class="chicken-count" id="homeAsados">0</div>
-            </div>
-            <div class="chicken-card total">
-              <div class="chicken-emoji">🍗</div>
-              <div class="chicken-label">Total</div>
-              <div class="chicken-count" id="homeTotal">0</div>
-            </div>
-          </div>
-          <div id="adminChickenActions" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem">
-            <button
-              class="btn btn-primary btn-block admin-only"
-              onclick="app.openChickenModal()"
-              style="font-size: 0.75rem"
-            >
-              <i class="fas fa-edit"></i> Editar
-            </button>
-            <button
-              class="btn btn-success btn-block admin-only"
-              onclick="app.cookChickens()"
-              id="cookBtn"
-              style="font-size: 0.75rem"
-            >
-              <i class="fas fa-fire"></i> Cocinar
-            </button>
-          </div>
-        </div>
-
-        <div class="dashboard-grid">
-          <div class="card card-clickable" id="ventasCard" onclick="app.toggleVentasDesglose()">
-            <div class="card-header">
-              <div class="card-icon">💰</div>
-              <div style="flex: 1; min-width: 0">
-                <div class="card-title">
-                  Ventas
-                  <i
-                    class="fas fa-chevron-down"
-                    id="ventasChevron"
-                    style="font-size: 0.6rem; margin-left: 0.2rem"
-                  ></i>
+        <div class="home-grid">
+          <div class="dashboard-grid">
+            <div class="card card-clickable" id="ventasCard" onclick="app.toggleVentasDesglose()">
+              <div class="stat-title">
+                <i class="ic ic-banknote"></i> Ventas de hoy
+                <i class="fas fa-chevron-down" id="ventasChevron" style="margin-left: auto"></i>
+              </div>
+              <div class="card-value" id="dashVentas">$ 0</div>
+              <div class="ventas-desglose" id="ventasDesglose">
+                <div class="desglose-card efectivo">
+                  <div class="desglose-label"><i class="fas fa-money-bill-wave"></i> Efectivo</div>
+                  <div class="desglose-value" id="ventasEfectivo">$ 0</div>
                 </div>
-                <div class="card-value" id="dashVentas">$0</div>
+                <div class="desglose-card transferencia">
+                  <div class="desglose-label"><i class="fas fa-mobile-alt"></i> Transferencia</div>
+                  <div class="desglose-value" id="ventasTransferencia">$ 0</div>
+                </div>
               </div>
             </div>
-            <div class="ventas-desglose" id="ventasDesglose">
-              <div class="desglose-card efectivo">
-                <div class="desglose-label"><i class="fas fa-money-bill-wave"></i> Efectivo</div>
-                <div class="desglose-value" id="ventasEfectivo">$0</div>
-              </div>
-              <div class="desglose-card transferencia">
-                <div class="desglose-label"><i class="fas fa-mobile-alt"></i> Transf.</div>
-                <div class="desglose-value" id="ventasTransferencia">$0</div>
-              </div>
+            <div class="card">
+              <div class="stat-title"><i class="ic ic-receipt"></i> Transacciones</div>
+              <div class="card-value" id="dashTransacciones">0</div>
             </div>
-          </div>
-          <div class="card">
-            <div class="card-header">
-              <div class="card-icon">🧾</div>
-              <div>
-                <div class="card-title">Transacciones</div>
-                <div class="card-value" id="dashTransacciones" style="font-size: 1.15rem">0</div>
-              </div>
+            <div class="card">
+              <div class="stat-title"><i class="ic ic-drumstick"></i> Pollos vendidos</div>
+              <div class="card-value" id="dashPollosVendidos">0</div>
+            </div>
+            <div class="card">
+              <div class="stat-title"><i class="ic ic-hourglass"></i> Pendientes</div>
+              <div class="card-value" id="dashPendientes">0</div>
             </div>
           </div>
-          <div class="card">
-            <div class="card-header">
-              <div class="card-icon">📈</div>
-              <div>
-                <div class="card-title">Pollos Vend.</div>
-                <div class="card-value" id="dashPollosVendidos" style="font-size: 1.15rem">0</div>
-              </div>
-            </div>
-          </div>
-          <div class="card">
-            <div class="card-header">
-              <div class="card-icon">⏳</div>
-              <div>
-                <div class="card-title">Pendientes</div>
-                <div class="card-value" id="dashPendientes" style="font-size: 1.15rem">0</div>
-              </div>
-            </div>
-          </div>
-        </div>
 
-        <div class="quick-actions">
-          <button class="action-btn" onclick="app.showSection('sell')">
-            <i class="fas fa-shopping-cart"></i><span>Vender</span>
-          </button>
-          <button class="action-btn admin-only" onclick="app.showSection('cash')">
-            <i class="fas fa-cash-register"></i><span>Caja</span>
-          </button>
-          <button class="action-btn admin-only" onclick="app.showSection('products')">
-            <i class="fas fa-utensils"></i><span>Productos</span>
-          </button>
-          <button class="action-btn admin-only" onclick="app.showSection('reports')">
-            <i class="fas fa-chart-bar"></i><span>Reportes</span>
-          </button>
-          <button class="action-btn" onclick="app.showAllSales()">
-            <i class="fas fa-receipt"></i><span>Ventas</span>
-          </button>
-          <button class="action-btn admin-only" onclick="app.showSection('clients')">
-            <i class="fas fa-users"></i><span>Clientes</span>
-          </button>
-        </div>
+          <div class="home-col home-col-a">
+            <div class="quick-actions">
+              <button class="action-btn action-primary" onclick="app.showSection('sell')">
+                <i class="fas fa-shopping-cart"></i><span>Vender</span>
+              </button>
+              <button class="action-btn admin-only" onclick="app.showSection('cash')">
+                <i class="fas fa-cash-register"></i><span>Caja</span>
+              </button>
+              <button class="action-btn admin-only" onclick="app.showSection('products')">
+                <i class="fas fa-utensils"></i><span>Productos</span>
+              </button>
+              <button class="action-btn admin-only" onclick="app.showSection('reports')">
+                <i class="fas fa-chart-bar"></i><span>Reportes</span>
+              </button>
+              <button class="action-btn" onclick="app.showAllSales()">
+                <i class="fas fa-receipt"></i><span>Ventas</span>
+              </button>
+              <button class="action-btn admin-only" onclick="app.showSection('clients')">
+                <i class="fas fa-users"></i><span>Clientes</span>
+              </button>
+            </div>
 
-        <div class="card">
-          <div class="section-header">
-            <h3 style="font-size: 0.9rem">📋 Últimas Ventas</h3>
-            <button class="btn btn-sm btn-outline" onclick="app.showAllSales()" style="min-height: 32px">
-              <i class="fas fa-list"></i> Ver
+            <div class="card" id="goalCard">
+              <div class="flex-between">
+                <h3>Meta del día</h3>
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <span class="num" id="goalPct" style="font-size: 13px; color: var(--tx3)"></span>
+                  <button class="icon-btn admin-only" onclick="app.showModal('goalModal')" aria-label="Cambiar meta">
+                    <i class="fas fa-edit"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="goal-line">
+                <span>Vendidos <strong class="num" id="goalCurrent">0</strong></span>
+                <span>Meta <strong class="num" id="goalTarget">0</strong></span>
+              </div>
+              <div class="goal-progress">
+                <div class="goal-progress-bar" id="goalBar" style="width: 0%">0%</div>
+              </div>
+              <div id="goalMessage" class="goal-message"></div>
+            </div>
+
+            <div class="card" id="recentCard">
+              <div class="section-header">
+                <h3>Últimas ventas</h3>
+                <button class="btn btn-outline btn-sm" onclick="app.showAllSales()">
+                  <i class="fas fa-list"></i> Ver todas
+                </button>
+              </div>
+              <div id="recentSalesList">
+                <div class="empty-state">
+                  <i class="fas fa-receipt"></i>
+                  <p>Sin ventas todavía</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="home-col home-col-b">
+            <div class="card" id="chickenCard">
+              <div class="section-header" style="margin-bottom: 0">
+                <h3>Inventario de pollos</h3>
+              </div>
+              <div class="chicken-inventory-grid">
+                <div class="chicken-card raw">
+                  <div class="chicken-emoji"><i class="ic ic-beef"></i></div>
+                  <div class="chicken-label">Crudos</div>
+                  <div class="chicken-count" id="homeCrudos">0</div>
+                </div>
+                <div class="chicken-card cooked">
+                  <div class="chicken-emoji"><i class="ic ic-flame"></i></div>
+                  <div class="chicken-label">Asados</div>
+                  <div class="chicken-count" id="homeAsados">0</div>
+                </div>
+                <div class="chicken-card total">
+                  <div class="chicken-emoji"><i class="ic ic-drumstick"></i></div>
+                  <div class="chicken-label">Total</div>
+                  <div class="chicken-count" id="homeTotal">0</div>
+                </div>
+              </div>
+              <div id="adminChickenActions" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+                <button class="btn btn-outline btn-block admin-only" onclick="app.openChickenModal()">
+                  <i class="fas fa-edit"></i> Editar
+                </button>
+                <button class="btn btn-primary btn-block admin-only" onclick="app.cookChickens()" id="cookBtn">
+                  <i class="fas fa-fire"></i> Cocinar
+                </button>
+              </div>
+            </div>
+
+            <button class="btn btn-outline admin-only" onclick="app.openReceiptSettings()" id="receiptSettingsBtn">
+              <i class="fas fa-receipt"></i> Ajustes de factura
             </button>
-          </div>
-          <div id="recentSalesList">
-            <div class="empty-state">
-              <i class="fas fa-receipt"></i>
-              <p>Sin ventas</p>
-            </div>
           </div>
         </div>
       </section>
 
       <section class="section" id="sellSection">
-        <h2 class="section-title">🛒 Nueva Venta</h2>
+        <div class="page-head">
+          <div>
+            <h2 class="section-title">Nueva venta</h2>
+            <p>Toca un producto para sumarlo al pedido</p>
+          </div>
+          <label class="search" for="sellSearch">
+            <i class="fas fa-search"></i>
+            <input
+              class="form-input"
+              id="sellSearch"
+              type="search"
+              placeholder="Buscar producto"
+              autocomplete="off"
+              oninput="app.setSellQuery(this.value)"
+            />
+            <span class="kbd">/</span>
+          </label>
+        </div>
 
         <div class="sell-layout">
           <div class="sell-products-col">
             <div id="tableTargetBanner" class="table-target-banner" style="display: none">
-              <span>🍽️ Agregando a <b id="tableTargetLabel"></b></span>
+              <span>Agregando a <b id="tableTargetLabel"></b></span>
               <button class="btn btn-outline btn-sm" onclick="app.cancelTableTarget()">Cancelar</button>
             </div>
             <nav id="sellCatNav" class="sell-cat-nav" aria-label="Ir a categoría"></nav>
@@ -350,113 +328,93 @@
           </div>
 
           <div class="sell-side-col">
-          <div class="cart-panel" id="cartPanel">
-            <div class="cart-header">
-              <div class="cart-title">
-                🧾 Pedido <span id="cartCount" style="font-size: 0.75rem; color: var(--tx2)">(0)</span>
+            <div class="cart-panel" id="cartPanel">
+              <div class="cart-header">
+                <div class="cart-title">Pedido <span id="cartCount">0</span></div>
+                <button class="icon-btn" onclick="app.clearCart()" aria-label="Vaciar pedido" title="Vaciar pedido">
+                  <i class="fas fa-trash"></i>
+                </button>
               </div>
-              <button class="btn btn-outline btn-sm" onclick="app.clearCart()" style="min-height: 32px">
-                <i class="fas fa-trash"></i>
+              <div class="cart-items" id="cartItems">
+                <div class="empty-state">
+                  <i class="fas fa-shopping-basket"></i>
+                  <p>Toca productos para empezar</p>
+                </div>
+              </div>
+              <button class="extras-toggle" type="button" onclick="document.getElementById('cartPanel').classList.toggle('extras-open')">
+                <i class="fas fa-chevron-down"></i> Descuento, notas y cliente
               </button>
-            </div>
-            <div class="cart-items" id="cartItems">
-              <div class="empty-state">
-                <i class="fas fa-shopping-basket"></i>
-                <p>Toca productos</p>
+              <div class="cart-extras-wrap">
+                <div>
+                  <div class="cart-extras">
+                    <div class="discount-row admin-only" id="discountRow">
+                      <select class="form-select" id="discountType" onchange="app.applyDiscount()" aria-label="Tipo de descuento">
+                        <option value="none">Sin descuento</option>
+                        <option value="percent">% Descuento</option>
+                        <option value="fixed">$ Descuento</option>
+                      </select>
+                      <input type="text" class="form-input money-input" id="discountValue" placeholder="0" oninput="app.applyDiscount()" aria-label="Valor del descuento" />
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="orderNotes">Notas para cocina</label>
+                      <textarea class="form-textarea" id="orderNotes" placeholder="Observaciones (opcional)" rows="2"></textarea>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="orderClient">Cliente</label>
+                      <select class="form-select" id="orderClient">
+                        <option value="">Cliente general</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
-            <div class="discount-row admin-only" id="discountRow">
-              <select
-                class="form-select"
-                id="discountType"
-                onchange="app.applyDiscount()"
-                style="flex: 1; min-height: 40px; font-size: 0.8rem"
-              >
-                <option value="none">Sin desc.</option>
-                <option value="percent">% Desc.</option>
-                <option value="fixed">$ Desc.</option>
-              </select>
-              <input
-                type="text"
-                class="form-input money-input"
-                id="discountValue"
-                placeholder="0"
-                oninput="app.applyDiscount()"
-                style="width: 80px; min-height: 40px; font-size: 0.8rem"
-              />
-            </div>
-            <div class="form-group">
-              <label class="form-label">Notas</label>
-              <textarea
-                class="form-textarea"
-                id="orderNotes"
-                placeholder="Observaciones..."
-                rows="2"
-                style="min-height: 50px; font-size: 0.85rem"
-              ></textarea>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Cliente</label>
-              <select class="form-select" id="orderClient" style="min-height: 40px; font-size: 0.85rem">
-                <option value="">Cliente general</option>
-              </select>
-            </div>
-            <div class="cart-total">
-              <div class="cart-total-label">Subtotal</div>
-              <div class="cart-total-value" id="cartSubtotal" style="font-size: 1rem">$0</div>
-            </div>
-            <div
-              class="cart-total"
-              id="discountTotalRow"
-              style="display: none; background: rgba(16, 185, 129, 0.1)"
-            >
-              <div class="cart-total-label" style="color: var(--success)">Descuento</div>
-              <div class="cart-total-value" id="cartDiscount" style="color: var(--success); font-size: 1rem">
-                -$0
+              <div class="cart-total">
+                <div class="cart-total-label">Subtotal</div>
+                <div class="cart-total-value" id="cartSubtotal">$ 0</div>
+              </div>
+              <div class="cart-total" id="discountTotalRow" style="display: none">
+                <div class="cart-total-label" style="color: var(--success)">Descuento</div>
+                <div class="cart-total-value" id="cartDiscount" style="color: var(--success)">-$0</div>
+              </div>
+              <div class="cart-total cart-total-main">
+                <div class="cart-total-label">Total</div>
+                <div class="cart-total-value roll" id="cartTotal"><span>$ 0</span></div>
+              </div>
+              <div class="cart-actions">
+                <button class="btn btn-outline btn-lg table-send-btn" onclick="app.openTableSend()">
+                  <i class="fas fa-utensils"></i> <span class="table-send-label">Mesa</span>
+                </button>
+                <button class="btn btn-primary btn-lg" onclick="app.showCheckout()">
+                  <i class="fas fa-credit-card"></i> Cobrar
+                </button>
               </div>
             </div>
-            <div class="cart-total" style="background: var(--primary); color: #fff">
-              <div class="cart-total-label" style="color: #fff; font-weight: 700">TOTAL</div>
-              <div class="cart-total-value" id="cartTotal" style="color: #fff; font-size: 1.25rem">$0</div>
-            </div>
-            <div class="cart-actions">
-              <button class="btn btn-outline btn-lg table-send-btn" onclick="app.openTableSend()">
-                🍽️ <span class="table-send-label">Mesa</span>
-              </button>
-              <button class="btn btn-primary btn-lg" onclick="app.showCheckout()">
-                <i class="fas fa-credit-card"></i> Cobrar
-              </button>
-            </div>
-          </div>
 
-          <div class="cart-panel tables-panel" id="tablesPanel">
-            <div class="cart-header">
-              <div class="cart-title">
-                🍽️ Mesas <span id="tablesCount" style="font-size: 0.75rem; color: var(--tx2)">(0)</span>
+            <div class="cart-panel tables-panel" id="tablesPanel">
+              <div class="cart-header">
+                <div class="cart-title">Mesas <span id="tablesCount">0</span></div>
+                <button
+                  class="icon-btn admin-only"
+                  onclick="app.setTableCount()"
+                  title="Número de mesas"
+                  aria-label="Número de mesas"
+                >
+                  <i class="fas fa-cog"></i>
+                </button>
               </div>
-              <button
-                class="btn btn-outline btn-sm admin-only"
-                onclick="app.setTableCount()"
-                title="Número de mesas"
-                aria-label="Número de mesas"
-                style="min-height: 32px"
-              >
-                <i class="fas fa-cog"></i>
-              </button>
+              <div id="tablesSummary" class="tables-summary">Sin mesas abiertas</div>
+              <div id="tablesGrid" class="table-grid tables-panel-grid"></div>
             </div>
-            <div id="tablesSummary" class="tables-summary">Sin mesas abiertas</div>
-            <div id="tablesGrid" class="table-grid tables-panel-grid"></div>
-          </div>
           </div>
         </div>
       </section>
 
       <section class="section" id="productsSection">
         <div class="category-tabs mb-2" id="productsSubTabs">
-          <button class="category-tab active" data-sub="manage">⚙️ Gestionar</button>
-          <button class="category-tab" data-sub="inventory">📦 Inventario</button>
-          <button class="category-tab" data-sub="mermas">⚠️ Mermas</button>
-          <button class="category-tab" data-sub="usage">🍳 Uso</button>
+          <button class="category-tab active" data-sub="manage"><i class="ic ic-settings"></i> Gestionar</button>
+          <button class="category-tab" data-sub="inventory"><i class="ic ic-package-open"></i> Inventario</button>
+          <button class="category-tab" data-sub="mermas"><i class="ic ic-triangle-alert"></i> Mermas</button>
+          <button class="category-tab" data-sub="usage"><i class="ic ic-chef-hat"></i> Uso</button>
         </div>
 
         <div id="productsManageView">
@@ -477,15 +435,15 @@
 
         <div id="productsInventoryView" style="display: none">
           <div class="section-header">
-            <h2 style="font-size: 1rem">📦 Inventario</h2>
+            <h2 style="font-size: 1rem"><i class="ic ic-package-open"></i> Inventario</h2>
             <button class="btn btn-primary btn-sm" onclick="app.openAddProduct()">
               <i class="fas fa-plus"></i> Agregar
             </button>
           </div>
-          <div class="card mb-2" style="border: 2px solid var(--success)">
-            <h4 style="font-size: 0.85rem; margin-bottom: 0.5rem; color: var(--success)">
-              📥 Entrada Mercancía
-            </h4>
+          <div class="card mb-2">
+            <h3 style="font-size: 0.85rem; margin-bottom: 0.5rem">
+              <i class="ic ic-download"></i> Entrada Mercancía
+            </h3>
             <div class="form-group">
               <label class="form-label">Producto</label
               ><select class="form-select" id="entryProduct" style="min-height: 40px"></select>
@@ -503,12 +461,12 @@
             </button>
           </div>
           <div class="inventory-grid" id="inventoryGrid"></div>
-          <h3 style="font-size: 0.9rem; margin: 1rem 0 0.5rem">📋 Movimientos</h3>
+          <h3 style="font-size: 0.9rem; margin: 1rem 0 0.5rem"><i class="ic ic-clipboard-list"></i> Movimientos</h3>
           <div id="stockHistoryList"></div>
         </div>
 
         <div id="productsMermasView" style="display: none">
-          <h2 class="section-title">⚠️ Mermas</h2>
+          <h2 class="section-title">Mermas</h2>
           <p style="color: var(--tx2); margin-bottom: 0.75rem; font-size: 0.8rem">
             Pollos quemados, caídos o dañados
           </p>
@@ -516,11 +474,11 @@
             <div class="form-group">
               <label class="form-label">Tipo</label>
               <div class="expense-categories">
-                <button class="category-btn merma-type-btn" data-type="quemado">🔥 Quemado</button>
-                <button class="category-btn merma-type-btn" data-type="caido">💧 Caído</button>
-                <button class="category-btn merma-type-btn" data-type="danado">❌ Dañado</button>
-                <button class="category-btn merma-type-btn" data-type="vencido">⏰ Vencido</button>
-                <button class="category-btn merma-type-btn" data-type="otro">📦 Otro</button>
+                <button class="category-btn merma-type-btn" data-type="quemado"><i class="ic ic-flame"></i> Quemado</button>
+                <button class="category-btn merma-type-btn" data-type="caido"><i class="ic ic-droplet"></i> Caído</button>
+                <button class="category-btn merma-type-btn" data-type="danado"><i class="ic ic-circle-x"></i> Dañado</button>
+                <button class="category-btn merma-type-btn" data-type="vencido"><i class="ic ic-alarm-clock"></i> Vencido</button>
+                <button class="category-btn merma-type-btn" data-type="otro"><i class="ic ic-package-open"></i> Otro</button>
               </div>
             </div>
             <div class="form-group">
@@ -540,20 +498,20 @@
               <i class="fas fa-exclamation-triangle"></i> Registrar
             </button>
           </div>
-          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem">📋 Historial</h3>
+          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-clipboard-list"></i> Historial</h3>
           <div id="mermasHistoryList"></div>
         </div>
 
         <div id="productsUsageView" style="display: none">
-          <h2 class="section-title">🍳 Uso Sobrantes</h2>
+          <h2 class="section-title">Uso de sobrantes</h2>
           <div class="card mb-2">
             <div class="form-group">
               <label class="form-label">Tipo</label>
               <div class="expense-categories">
-                <button class="category-btn usage-type-btn" data-type="pasteles">🥧 Pasteles</button>
-                <button class="category-btn usage-type-btn" data-type="calentar">♨️ Calentar</button>
-                <button class="category-btn usage-type-btn" data-type="refrigerar">❄️ Refrigerar</button>
-                <button class="category-btn usage-type-btn" data-type="otro">📋 Otro</button>
+                <button class="category-btn usage-type-btn" data-type="pasteles"><i class="ic ic-cookie"></i> Pasteles</button>
+                <button class="category-btn usage-type-btn" data-type="calentar"><i class="ic ic-thermometer"></i> Calentar</button>
+                <button class="category-btn usage-type-btn" data-type="refrigerar"><i class="ic ic-snowflake"></i> Refrigerar</button>
+                <button class="category-btn usage-type-btn" data-type="otro"><i class="ic ic-clipboard-list"></i> Otro</button>
               </div>
             </div>
             <div class="form-group">
@@ -567,9 +525,9 @@
               </label>
               <div class="expense-categories" style="margin-top: 0.4rem">
                 <button class="category-btn usage-source-btn active" data-source="cooked"
-                  onclick="app.setUsageSource('cooked')">🔥 De los asados</button>
+                  onclick="app.setUsageSource('cooked')"><i class="ic ic-flame"></i> De los asados</button>
                 <button class="category-btn usage-source-btn" data-source="raw"
-                  onclick="app.setUsageSource('raw')">🥚 De los crudos</button>
+                  onclick="app.setUsageSource('raw')"><i class="ic ic-egg"></i> De los crudos</button>
               </div>
             </div>
             <div class="form-group">
@@ -586,7 +544,7 @@
             </button>
           </div>
           <div class="card">
-            <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem">📋 Historial</h3>
+            <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-clipboard-list"></i> Historial</h3>
             <div id="usageHistoryList">
               <div class="empty-state">
                 <i class="fas fa-history"></i>
@@ -598,31 +556,21 @@
       </section>
 
       <section class="section" id="cashSection">
-        <h2 class="section-title">💰 Caja</h2>
+        <h2 class="section-title">Caja</h2>
         <div class="dashboard-grid mb-2">
           <div class="card">
-            <div class="card-header">
-              <div class="card-icon">💵</div>
-              <div>
-                <div class="card-title">Efectivo Esperado</div>
-                <div class="card-value" id="cashExpected" style="font-size: 1.15rem">$0</div>
-              </div>
-            </div>
+            <div class="stat-title"><i class="ic ic-banknote"></i> Efectivo Esperado</div>
+            <div class="card-value" id="cashExpected">$ 0</div>
           </div>
           <div class="card" style="cursor: pointer" onclick="app.requestPasswordForCashFund()">
-            <div class="card-header">
-              <div class="card-icon">🏦</div>
-              <div>
-                <div class="card-title">Fondo Caja</div>
-                <div class="card-value" id="cashFund" style="font-size: 1.15rem">$0</div>
-                <div style="font-size: 0.65rem; color: var(--tx2)"><i class="fas fa-lock"></i> Protegido</div>
-              </div>
-            </div>
+            <div class="stat-title"><i class="ic ic-landmark"></i> Fondo Caja</div>
+            <div class="card-value" id="cashFund">$ 0</div>
+            <div style="font-size: 0.75rem; color: var(--tx3); margin-top: 2px"><i class="fas fa-lock"></i> Protegido</div>
           </div>
         </div>
 
-        <div class="card mb-2" style="border: 2px solid var(--info)">
-          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem; color: var(--info)">🔍 Arqueo Caja</h3>
+        <div class="card mb-2">
+          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-search"></i> Arqueo Caja</h3>
           <p style="font-size: 0.75rem; color: var(--tx2); margin-bottom: 0.5rem">
             Conteo físico vs esperado
           </p>
@@ -632,7 +580,7 @@
               type="text"
               class="form-input money-input"
               id="cashCountPhysical"
-              placeholder="$0"
+              placeholder="$ 0"
               oninput="app.updateArqueoPreview()"
             />
           </div>
@@ -642,15 +590,14 @@
             <div
               style="display: flex; justify-content: space-between; margin-bottom: 0.2rem; font-size: 0.8rem"
             >
-              <span>Esperado:</span><strong id="cashExpectedArqueo">$0</strong>
+              <span>Esperado:</span><strong id="cashExpectedArqueo">$ 0</strong>
             </div>
             <div style="display: flex; justify-content: space-between; font-size: 0.8rem">
-              <span>Diferencia:</span><strong id="cashDifference" style="color: var(--danger)">$0</strong>
+              <span>Diferencia:</span><strong id="cashDifference" style="color: var(--danger)">$ 0</strong>
             </div>
           </div>
           <button
-            class="btn btn-block"
-            style="background: var(--info); color: #fff"
+            class="btn btn-primary btn-block"
             onclick="app.registerArqueo()"
           >
             <i class="fas fa-save"></i> Registrar Arqueo
@@ -658,23 +605,23 @@
         </div>
 
         <div class="card mb-2">
-          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem">📝 Registrar Gasto</h3>
+          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-notebook-pen"></i> Registrar Gasto</h3>
           <div class="form-group">
             <label class="form-label">Monto</label
-            ><input type="text" class="form-input money-input" id="expenseAmount" placeholder="$0" />
+            ><input type="text" class="form-input money-input" id="expenseAmount" placeholder="$ 0" />
           </div>
           <div class="form-group">
             <label class="form-label">Categoría</label>
             <div class="expense-categories" id="expenseCategories">
-              <button class="category-btn" data-category="insumos">🥘 Insumos</button>
-              <button class="category-btn" data-category="empaques">📦 Empaques</button>
-              <button class="category-btn" data-category="limpieza">🧹 Limpieza</button>
-              <button class="category-btn" data-category="combustible">⛽ Comb.</button>
-              <button class="category-btn" data-category="servicios">💡 Servicios</button>
-              <button class="category-btn" data-category="mantenimiento">🔧 Mant.</button>
-              <button class="category-btn" data-category="personal">👤 Personal</button>
-              <button class="category-btn" data-category="bebidas">🥤 Bebidas</button>
-              <button class="category-btn" data-category="otro">📋 Otro</button>
+              <button class="category-btn" data-category="insumos"><i class="ic ic-soup"></i> Insumos</button>
+              <button class="category-btn" data-category="empaques"><i class="ic ic-package-open"></i> Empaques</button>
+              <button class="category-btn" data-category="limpieza"><i class="ic ic-sparkles"></i> Limpieza</button>
+              <button class="category-btn" data-category="combustible"><i class="ic ic-fuel"></i> Comb.</button>
+              <button class="category-btn" data-category="servicios"><i class="ic ic-lightbulb"></i> Servicios</button>
+              <button class="category-btn" data-category="mantenimiento"><i class="ic ic-wrench"></i> Mant.</button>
+              <button class="category-btn" data-category="personal"><i class="ic ic-user"></i> Personal</button>
+              <button class="category-btn" data-category="bebidas"><i class="ic ic-cup-soda"></i> Bebidas</button>
+              <button class="category-btn" data-category="otro"><i class="ic ic-clipboard-list"></i> Otro</button>
             </div>
           </div>
           <div class="form-group">
@@ -692,7 +639,7 @@
         </div>
 
         <div class="card mb-2">
-          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem">📋 Gastos</h3>
+          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-clipboard-list"></i> Gastos</h3>
           <div id="expensesList">
             <div class="empty-state">
               <i class="fas fa-receipt"></i>
@@ -703,7 +650,7 @@
 
         <div class="card mb-2">
           <div class="section-header">
-            <h3 style="font-size: 0.9rem">⏳ Pendientes</h3>
+            <h3 style="font-size: 0.9rem"><i class="ic ic-hourglass"></i> Pendientes</h3>
             <span class="nav-badge" id="pendingBadgeCash" style="display: none; position: static">0</span>
           </div>
           <div id="pendingSalesList">
@@ -714,8 +661,8 @@
           </div>
         </div>
 
-        <div class="card" style="border: 2px solid var(--danger)">
-          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem; color: var(--danger)">🔄 Fin del Día</h3>
+        <div class="card card-danger">
+          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem; color: var(--danger)"><i class="ic ic-refresh-cw"></i> Fin del Día</h3>
           <p style="font-size: 0.75rem; color: var(--tx2); margin-bottom: 0.6rem">
             Archiva ventas y prepara nuevo día
           </p>
@@ -726,66 +673,46 @@
       </section>
 
       <section class="section" id="reportsSection">
-        <h2 class="section-title">📊 Reportes</h2>
+        <h2 class="section-title">Reportes</h2>
         <div class="dashboard-grid mb-2">
           <div class="card">
-            <div class="card-header">
-              <div class="card-icon">💰</div>
-              <div>
-                <div class="card-title">Ventas Hoy</div>
-                <div class="card-value" id="repVentasHoy" style="font-size: 1.1rem">$0</div>
-              </div>
-            </div>
+            <div class="stat-title"><i class="ic ic-banknote"></i> Ventas Hoy</div>
+            <div class="card-value" id="repVentasHoy">$ 0</div>
           </div>
           <div class="card">
-            <div class="card-header">
-              <div class="card-icon">📊</div>
-              <div>
-                <div class="card-title">Promedio</div>
-                <div class="card-value" id="repPromedio" style="font-size: 1.1rem">$0</div>
-              </div>
-            </div>
+            <div class="stat-title"><i class="ic ic-chart-column"></i> Promedio</div>
+            <div class="card-value" id="repPromedio">$ 0</div>
           </div>
           <div class="card">
-            <div class="card-header">
-              <div class="card-icon">🏆</div>
-              <div>
-                <div class="card-title">Top</div>
-                <div class="card-value" id="repTop" style="font-size: 0.85rem">-</div>
-              </div>
-            </div>
+            <div class="stat-title"><i class="ic ic-trophy"></i> Top</div>
+            <div class="card-value" id="repTop">-</div>
           </div>
           <div class="card">
-            <div class="card-header">
-              <div class="card-icon">⚠️</div>
-              <div>
-                <div class="card-title">Stock Bajo</div>
-                <div class="card-value" id="repStockBajo" style="font-size: 1.1rem">0</div>
-              </div>
-            </div>
+            <div class="stat-title"><i class="ic ic-triangle-alert"></i> Stock Bajo</div>
+            <div class="card-value" id="repStockBajo">0</div>
           </div>
         </div>
 
         <div class="chart-container">
-          <h3 style="font-size: 0.9rem; margin-bottom: 0.75rem">🕐 Ventas por Hora</h3>
+          <h3 style="font-size: 0.9rem; margin-bottom: 0.75rem"><i class="ic ic-clock"></i> Ventas por Hora</h3>
           <div id="salesByHourChart"></div>
         </div>
 
         <div class="chart-container">
-          <h3 style="font-size: 0.9rem; margin-bottom: 0.75rem">🏆 Top 5 Productos</h3>
+          <h3 style="font-size: 0.9rem; margin-bottom: 0.75rem"><i class="ic ic-trophy"></i> Top 5 Productos</h3>
           <div id="topProductsChart"></div>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-top: 0.75rem">
           <button
-            class="btn btn-primary btn-block"
+            class="btn btn-outline btn-block"
             onclick="app.exportReportPDF()"
             style="font-size: 0.75rem"
           >
             <i class="fas fa-file-pdf"></i> PDF
           </button>
           <button
-            class="btn btn-success btn-block"
+            class="btn btn-outline btn-block"
             onclick="app.exportReportCSV()"
             style="font-size: 0.75rem"
           >
@@ -797,13 +724,13 @@
         </div>
 
         <div class="chart-container" style="margin-top: 0.75rem">
-          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem">🔍 Arqueos</h3>
+          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-search"></i> Arqueos</h3>
           <div id="arqueosHistoryList"></div>
         </div>
 
         <div class="chart-container" style="margin-top: 0.75rem">
           <div class="flex-between">
-            <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem">📝 Actividades</h3>
+            <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-notebook-pen"></i> Actividades</h3>
             <button class="btn btn-sm btn-outline" onclick="app.clearLog()" style="min-height: 32px">
               <i class="fas fa-trash"></i>
             </button>
@@ -814,7 +741,7 @@
 
       <section class="section" id="clientsSection">
         <div class="section-header">
-          <h2 style="font-size: 1rem">👥 Clientes</h2>
+          <h2 style="font-size: 1rem"><i class="ic ic-users"></i> Clientes</h2>
           <button class="btn btn-primary btn-sm" onclick="app.openClientModal()">
             <i class="fas fa-plus"></i> Nuevo
           </button>
@@ -832,14 +759,20 @@
       </section>
     </main>
 
-    <nav class="bottom-nav" id="bottomNav">
+    <nav class="bottom-nav" id="bottomNav" aria-label="Principal">
+      <div class="nav-brand"><img src="icons/logo-plazoleta.png" alt="La Plazoleta del Pollo" /></div>
+      <div class="nav-label">Operación</div>
       <div class="nav-items" id="navItems"></div>
+      <div class="nav-foot">
+        <span class="avatar" id="navAvatar">E</span>
+        <div class="who"><span id="navWho">Empleado</span><small>La Plazoleta del Pollo</small></div>
+      </div>
     </nav>
 
     <div class="modal-overlay" id="passwordModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title">🔒 Contraseña</h3>
+          <h3 class="modal-title"><i class="ic ic-lock"></i> Contraseña</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('passwordModal')">
             &times;
           </button>
@@ -854,11 +787,11 @@
           id="passwordError"
           style="color: var(--danger); margin-bottom: 0.6rem; display: none; font-size: 0.8rem"
         >
-          ❌ Incorrecta
+          <i class="ic ic-circle-x"></i> Incorrecta
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="app.hideModal('passwordModal')">Cancelar</button>
-          <button class="btn btn-primary" onclick="app.verifyPassword()">🔓 Verificar</button>
+          <button class="btn btn-primary" onclick="app.verifyPassword()"><i class="ic ic-lock-open"></i> Verificar</button>
         </div>
       </div>
     </div>
@@ -866,18 +799,18 @@
     <div class="modal-overlay" id="cashFundModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title">🏦 Fondo Caja</h3>
+          <h3 class="modal-title"><i class="ic ic-landmark"></i> Fondo Caja</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('cashFundModal')">
             &times;
           </button>
         </div>
         <div class="form-group">
           <label class="form-label">Monto</label
-          ><input type="text" class="form-input money-input" id="cashFundInput" placeholder="$0" />
+          ><input type="text" class="form-input money-input" id="cashFundInput" placeholder="$ 0" />
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="app.hideModal('cashFundModal')">Cancelar</button>
-          <button class="btn btn-success" onclick="app.saveCashFund()">💾 Guardar</button>
+          <button class="btn btn-success" onclick="app.saveCashFund()"><i class="ic ic-save"></i> Guardar</button>
         </div>
       </div>
     </div>
@@ -900,7 +833,7 @@
     <div class="modal-overlay" id="checkoutModal" role="dialog" aria-modal="true">
       <div class="modal checkout-modal">
         <div class="modal-header">
-          <h3 class="modal-title">💳 Cobrar</h3>
+          <h3 class="modal-title"><i class="ic ic-credit-card"></i> Cobrar</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('checkoutModal')">
             &times;
           </button>
@@ -909,7 +842,7 @@
           <div class="checkout-col">
             <div class="checkout-total">
               <div style="font-size: 0.7rem; color: var(--tx2)">Total</div>
-              <div style="font-size: 1.6rem; font-weight: 700; color: var(--primary)" id="checkoutTotalDisplay">
+              <div style="font-size: 1.6rem; font-weight: 700; color: var(--tx)" id="checkoutTotalDisplay">
                 $0
               </div>
               <div
@@ -941,7 +874,7 @@
                 </button>
               </div>
               <div id="clientRequiredHint" class="client-hint" style="display: none">
-                ⚠️ Esta venta queda debiendo: elige o registra al cliente.
+                <i class="ic ic-triangle-alert"></i> Esta venta queda debiendo: elige o registra al cliente.
               </div>
             </div>
           </div>
@@ -966,31 +899,31 @@
             <div id="mixtoPaymentSection" style="display: none">
               <div class="mixto-row">
                 <div class="form-group">
-                  <label class="form-label">💵 Efectivo</label
+                  <label class="form-label"><i class="ic ic-banknote"></i> Efectivo</label
                   ><input
                     type="text"
                     class="form-input money-input"
                     id="mixtoEfectivo"
-                    placeholder="$0"
+                    placeholder="$ 0"
                     oninput="app.updateMixto()"
                   />
                 </div>
                 <div class="form-group">
-                  <label class="form-label">📱 Transf.</label
+                  <label class="form-label"><i class="ic ic-smartphone"></i> Transf.</label
                   ><input
                     type="text"
                     class="form-input money-input"
                     id="mixtoTransferencia"
-                    placeholder="$0"
+                    placeholder="$ 0"
                     oninput="app.updateMixto()"
                   />
                 </div>
               </div>
-              <div class="mixto-covered">Cubierto: <strong id="mixtoTotalCubierto">$0</strong></div>
+              <div class="mixto-covered">Cubierto: <strong id="mixtoTotalCubierto">$ 0</strong></div>
             </div>
             <div class="form-group" id="cashReceivedGroup">
-              <label class="form-label">💵 Recibido</label>
-              <div class="cash-input-display" id="cashDisplay" style="display: none">$0</div>
+              <label class="form-label"><i class="ic ic-banknote"></i> Recibido</label>
+              <div class="cash-input-display" id="cashDisplay" style="display: none">$ 0</div>
               <input
                 type="text"
                 class="form-input money-input"
@@ -1005,26 +938,27 @@
         </div>
         <div class="modal-footer checkout-footer">
           <button class="btn btn-outline" onclick="app.hideModal('checkoutModal')">Cancelar</button>
-          <button class="btn btn-success btn-lg" onclick="app.completeSale()">✅ COBRAR</button>
+          <button class="btn btn-primary btn-lg" onclick="app.completeSale()"><i class="ic ic-circle-check"></i> Cobrar <span class="num" id="checkoutBtnAmount"></span></button>
         </div>
       </div>
     </div>
 
     <div class="modal-overlay" id="saleDoneModal" role="dialog" aria-modal="true">
-      <div class="modal">
-        <div class="modal-header">
-          <h3 class="modal-title" id="saleDoneTitle">✅ Venta registrada</h3>
-          <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('saleDoneModal')">
-            &times;
-          </button>
+      <div class="modal done-modal">
+        <button class="modal-close done-close" aria-label="Cerrar" onclick="app.hideModal('saleDoneModal')">
+          &times;
+        </button>
+        <div class="done-hero">
+          <div class="done-check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></div>
+          <h3 class="modal-title" id="saleDoneTitle">Venta registrada</h3>
         </div>
-        <div id="saleDoneInfo" style="text-align: center; margin-bottom: 0.85rem"></div>
+        <div id="saleDoneInfo" class="done-info"></div>
         <div class="done-actions">
           <button class="btn btn-primary btn-lg" id="saleDonePrintBtn" onclick="app.saleDonePrint()">
-            🖨️ Imprimir
+            <i class="ic ic-printer"></i> Imprimir
           </button>
-          <button class="btn btn-outline" onclick="app.saleDonePreview()">👁 Vista previa</button>
-          <button class="btn btn-outline" onclick="app.shareReceipt()">📲 WhatsApp</button>
+          <button class="btn btn-outline" onclick="app.saleDonePreview()"><i class="ic ic-eye"></i> Vista previa</button>
+          <button class="btn btn-outline" onclick="app.shareReceipt()"><i class="ic ic-message-circle"></i> WhatsApp</button>
           <button class="btn btn-outline" onclick="app.hideModal('saleDoneModal')">No imprimir</button>
         </div>
       </div>
@@ -1033,7 +967,7 @@
     <div class="modal-overlay" id="tableSendModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title">🍽️ Enviar a mesa</h3>
+          <h3 class="modal-title"><i class="ic ic-utensils"></i> Enviar a mesa</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('tableSendModal')">&times;</button>
         </div>
         <div id="tableSendGrid" class="table-grid"></div>
@@ -1078,16 +1012,16 @@
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('tableDetailModal')">&times;</button>
         </div>
         <div id="tableSplitHint" class="table-split-hint" style="display: none">
-          ✂️ Con + y − marca lo que paga esta persona. Lo demás queda en la mesa.
+          <i class="ic ic-scissors"></i> Con + y − marca lo que paga esta persona. Lo demás queda en la mesa.
         </div>
         <div id="tableDetailItems" class="cart-items"></div>
-        <div class="cart-total" style="background: var(--primary); color: #fff">
-          <div class="cart-total-label" style="color: #fff; font-weight: 700">TOTAL MESA</div>
-          <div class="cart-total-value" id="tableDetailTotal" style="color: #fff; font-size: 1.2rem">$0</div>
+        <div class="cart-total cart-total-main">
+          <div class="cart-total-label">Total de la mesa</div>
+          <div class="cart-total-value" id="tableDetailTotal">$ 0</div>
         </div>
-        <div class="cart-total" id="tableSplitRow" style="display: none; background: rgba(59, 130, 246, 0.12)">
+        <div class="cart-total" id="tableSplitRow" style="display: none; background: var(--info-soft)">
           <div class="cart-total-label" style="color: var(--info); font-weight: 700">A cobrar ahora</div>
-          <div class="cart-total-value" id="tableSplitTotal" style="color: var(--info)">$0</div>
+          <div class="cart-total-value" id="tableSplitTotal" style="color: var(--info)">$ 0</div>
         </div>
         <div class="table-detail-actions">
           <button class="btn btn-outline" onclick="app.addToTable(app._detailOrder)">
@@ -1096,10 +1030,10 @@
           <button class="btn btn-outline" id="tableSplitBtn" onclick="app.toggleSplit()">
             <i class="fas fa-cut"></i> Dividir
           </button>
-          <button class="btn btn-outline" onclick="app.printComanda()" title="Imprimir comanda para cocina">🧑‍🍳 Comanda</button>
-          <button class="btn btn-outline" onclick="app.printTableBill()" title="Imprimir cuenta previa">🧾 Cuenta</button>
-          <button class="btn btn-outline" onclick="app.renameTable()" title="Cambiar de mesa o de nombre">✏️ Mover</button>
-          <button class="btn btn-outline btn-danger-outline" onclick="app.cancelTable()" title="Cancelar la mesa">🗑 Anular</button>
+          <button class="btn btn-outline" onclick="app.printComanda()" title="Imprimir comanda para cocina"><i class="ic ic-chef-hat"></i> Comanda</button>
+          <button class="btn btn-outline" onclick="app.printTableBill()" title="Imprimir cuenta previa"><i class="ic ic-receipt"></i> Cuenta</button>
+          <button class="btn btn-outline" onclick="app.renameTable()" title="Cambiar de mesa o de nombre"><i class="ic ic-pencil"></i> Mover</button>
+          <button class="btn btn-outline btn-danger-outline" onclick="app.cancelTable()" title="Cancelar la mesa"><i class="ic ic-trash-2"></i> Anular</button>
         </div>
         <button class="btn btn-primary btn-block btn-lg" id="tablePayBtn" onclick="app.chargeTable()">
           <i class="fas fa-credit-card"></i> Cobrar todo
@@ -1110,15 +1044,15 @@
     <div class="modal-overlay" id="receiptPreviewModal" role="dialog" aria-modal="true">
       <div class="modal receipt-preview-modal">
         <div class="modal-header">
-          <h3 class="modal-title">🧾 Factura</h3>
+          <h3 class="modal-title"><i class="ic ic-receipt"></i> Factura</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('receiptPreviewModal')">
             &times;
           </button>
         </div>
         <iframe id="receiptPreviewFrame" class="receipt-frame" title="Vista previa de la factura"></iframe>
         <div class="modal-footer">
-          <button class="btn btn-outline" onclick="app.shareReceipt(app._previewSale)">📲 WhatsApp</button>
-          <button class="btn btn-primary" onclick="app.previewPrint()">🖨️ Imprimir</button>
+          <button class="btn btn-outline" onclick="app.shareReceipt(app._previewSale)"><i class="ic ic-message-circle"></i> WhatsApp</button>
+          <button class="btn btn-primary" onclick="app.previewPrint()"><i class="ic ic-printer"></i> Imprimir</button>
         </div>
       </div>
     </div>
@@ -1126,7 +1060,7 @@
     <div class="modal-overlay" id="receiptSettingsModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title">🧾 Ajustes de factura</h3>
+          <h3 class="modal-title"><i class="ic ic-receipt"></i> Ajustes de factura</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('receiptSettingsModal')">
             &times;
           </button>
@@ -1180,8 +1114,8 @@
           </select>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-outline" onclick="app.previewSettingsReceipt()">👁 Guardar y ver ejemplo</button>
-          <button class="btn btn-success" onclick="app.saveReceiptSettings()">💾 Guardar</button>
+          <button class="btn btn-outline" onclick="app.previewSettingsReceipt()"><i class="ic ic-eye"></i> Guardar y ver ejemplo</button>
+          <button class="btn btn-success" onclick="app.saveReceiptSettings()"><i class="ic ic-save"></i> Guardar</button>
         </div>
       </div>
     </div>
@@ -1189,17 +1123,17 @@
     <div class="modal-overlay" id="chickenModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title">🐔 Inventario Pollos</h3>
+          <h3 class="modal-title"><i class="ic ic-drumstick"></i> Inventario Pollos</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('chickenModal')">
             &times;
           </button>
         </div>
         <div class="form-group">
-          <label class="form-label">🥚 Crudos</label
+          <label class="form-label"><i class="ic ic-egg"></i> Crudos</label
           ><input type="text" class="form-input qty-input" id="chickensRaw" placeholder="0" />
         </div>
         <div class="form-group">
-          <label class="form-label">🔥 Asados</label
+          <label class="form-label"><i class="ic ic-flame"></i> Asados</label
           ><input type="text" class="form-input qty-input" id="chickensCooked" placeholder="0" />
         </div>
         <div
@@ -1212,13 +1146,13 @@
           "
         >
           <div style="font-size: 0.7rem; color: var(--tx2)">Total</div>
-          <div style="font-size: 1.3rem; font-weight: 700; color: var(--primary)" id="chickenTotalPreview">
+          <div style="font-size: 1.3rem; font-weight: 700; color: var(--tx)" id="chickenTotalPreview">
             0
           </div>
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="app.hideModal('chickenModal')">Cancelar</button>
-          <button class="btn btn-success" onclick="app.saveChickenCount()">✅ Confirmar</button>
+          <button class="btn btn-success" onclick="app.saveChickenCount()"><i class="ic ic-circle-check"></i> Confirmar</button>
         </div>
       </div>
     </div>
@@ -1226,7 +1160,7 @@
     <div class="modal-overlay" id="cookModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title">🔥 Cocinar</h3>
+          <h3 class="modal-title"><i class="ic ic-flame"></i> Cocinar</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('cookModal')">
             &times;
           </button>
@@ -1237,10 +1171,10 @@
           <div
             style="display: flex; justify-content: space-between; margin-bottom: 0.3rem; font-size: 0.85rem"
           >
-            <span>🥚 Crudos:</span><strong style="color: var(--info)" id="cookAvailableRaw">0</strong>
+            <span><i class="ic ic-egg"></i> Crudos:</span><strong style="color: var(--info)" id="cookAvailableRaw">0</strong>
           </div>
           <div style="display: flex; justify-content: space-between; font-size: 0.85rem">
-            <span>🔥 Asados:</span><strong style="color: var(--success)" id="cookCurrentCooked">0</strong>
+            <span><i class="ic ic-flame"></i> Asados:</span><strong style="color: var(--success)" id="cookCurrentCooked">0</strong>
           </div>
         </div>
         <div class="form-group">
@@ -1249,7 +1183,7 @@
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="app.hideModal('cookModal')">Cancelar</button>
-          <button class="btn btn-success" onclick="app.confirmCookChickens()">🔥 Cocinar</button>
+          <button class="btn btn-success" onclick="app.confirmCookChickens()"><i class="ic ic-flame"></i> Cocinar</button>
         </div>
       </div>
     </div>
@@ -1257,7 +1191,7 @@
     <div class="modal-overlay" id="addProductModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title" id="addProductModalTitle">➕ Producto</h3>
+          <h3 class="modal-title" id="addProductModalTitle"><i class="ic ic-plus"></i> Producto</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('addProductModal')">
             &times;
           </button>
@@ -1292,10 +1226,10 @@
         </div>
         <div class="form-group">
           <label class="form-label">Precio</label
-          ><input type="text" class="form-input money-input" id="productPrice" placeholder="$0" />
+          ><input type="text" class="form-input money-input" id="productPrice" placeholder="$ 0" />
         </div>
         <div class="form-group" id="productChickenGroup" style="display: none">
-          <label class="form-label">🍗 Pollo que consume cada venta</label>
+          <label class="form-label"><i class="ic ic-drumstick"></i> Pollo que consume cada venta</label>
           <select class="form-select" id="productChickenUnits" style="min-height: 40px">
             <option value="1">1 pollo entero</option>
             <option value="0.5">1/2 pollo</option>
@@ -1313,14 +1247,14 @@
           ><input type="text" class="form-input" id="productEmoji" placeholder="🍗" maxlength="4" />
         </div>
         <div class="form-group">
-          <label class="form-label"><input type="checkbox" id="productFavorite" /> ⭐ Favorito</label>
+          <label class="form-label"><input type="checkbox" id="productFavorite" /> <i class="ic ic-star"></i> Favorito</label>
         </div>
         <div class="form-group">
-          <label class="form-label"><input type="checkbox" id="productActive" checked /> ✅ Activo</label>
+          <label class="form-label"><input type="checkbox" id="productActive" checked /> <i class="ic ic-circle-check"></i> Activo</label>
         </div>
         <div class="form-group">
           <label class="form-label"
-            ><input type="checkbox" id="productHasVariants" onchange="app.toggleVariantsForm()" />🔖
+            ><input type="checkbox" id="productHasVariants" onchange="app.toggleVariantsForm()" /><i class="ic ic-bookmark"></i>
             ¿Variantes?</label
           >
         </div>
@@ -1367,7 +1301,7 @@
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="app.hideModal('addProductModal')">Cancelar</button>
-          <button class="btn btn-success" onclick="app.saveProduct()">💾 Guardar</button>
+          <button class="btn btn-success" onclick="app.saveProduct()"><i class="ic ic-save"></i> Guardar</button>
         </div>
       </div>
     </div>
@@ -1375,7 +1309,7 @@
     <div class="modal-overlay" id="categoriesModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title">🗂️ Categorías</h3>
+          <h3 class="modal-title"><i class="ic ic-layers"></i> Categorías</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('categoriesModal')">
             &times;
           </button>
@@ -1383,7 +1317,7 @@
         <div id="categoriesList"></div>
         <div class="sync-sep"></div>
         <h4 id="categoryFormTitle" style="font-size: 0.9rem; margin-bottom: 0.5rem">
-          ➕ Nueva categoría
+          <i class="ic ic-plus"></i> Nueva categoría
         </h4>
         <input type="hidden" id="editCategoryId" />
         <div class="form-group">
@@ -1398,15 +1332,15 @@
         <div class="form-group">
           <label class="form-label">Tipo</label>
           <select class="form-select" id="categoryKind" style="min-height: 40px">
-            <option value="general">📦 Producto normal (se cuenta en unidades)</option>
-            <option value="asado">🍗 Pollo asado (resta de los asados)</option>
-            <option value="broaster">🔥 Pollo broaster (resta de los crudos)</option>
+            <option value="general">Producto normal (se cuenta en unidades)</option>
+            <option value="asado">Pollo asado (resta de los asados)</option>
+            <option value="broaster">Pollo broaster (resta de los crudos)</option>
           </select>
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" id="categoryCancelBtn" style="display: none"
             onclick="app.resetCategoryForm()">Cancelar edición</button>
-          <button class="btn btn-success" onclick="app.saveCategory()">💾 Guardar</button>
+          <button class="btn btn-success" onclick="app.saveCategory()"><i class="ic ic-save"></i> Guardar</button>
         </div>
       </div>
     </div>
@@ -1414,7 +1348,7 @@
     <div class="modal-overlay" id="deleteSaleModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title">🗑️ Eliminar factura</h3>
+          <h3 class="modal-title"><i class="ic ic-trash-2"></i> Eliminar factura</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('deleteSaleModal')">
             &times;
           </button>
@@ -1430,7 +1364,7 @@
         </p>
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="app.hideModal('deleteSaleModal')">Cancelar</button>
-          <button class="btn btn-danger" onclick="app.confirmDeleteSale()">🗑️ Eliminar</button>
+          <button class="btn btn-danger" onclick="app.confirmDeleteSale()"><i class="ic ic-trash-2"></i> Eliminar</button>
         </div>
       </div>
     </div>
@@ -1438,7 +1372,7 @@
     <div class="modal-overlay" id="allSalesModal" role="dialog" aria-modal="true">
       <div class="modal" style="max-width: 600px">
         <div class="modal-header">
-          <h3 class="modal-title">📋 Ventas</h3>
+          <h3 class="modal-title"><i class="ic ic-clipboard-list"></i> Ventas</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('allSalesModal')">
             &times;
           </button>
@@ -1458,7 +1392,7 @@
     <div class="modal-overlay" id="editSaleModal" role="dialog" aria-modal="true">
       <div class="modal" style="max-width: 600px">
         <div class="modal-header">
-          <h3 class="modal-title">✏️ Editar</h3>
+          <h3 class="modal-title"><i class="ic ic-pencil"></i> Editar</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('editSaleModal')">
             &times;
           </button>
@@ -1493,28 +1427,28 @@
           "
         >
           <div style="font-size: 0.7rem; color: var(--tx2)">Total</div>
-          <div style="font-size: 1.3rem; font-weight: 700; color: var(--primary)" id="editSaleTotalDisplay">
+          <div style="font-size: 1.3rem; font-weight: 700; color: var(--tx)" id="editSaleTotalDisplay">
             $0
           </div>
         </div>
         <div class="form-group">
           <label class="form-label">Método</label
           ><select class="form-select" id="editSalePaymentMethod" style="min-height: 40px">
-            <option value="efectivo">💵 Efectivo</option>
-            <option value="transferencia">📱 Transf.</option>
-            <option value="mixto">🔀 Mixto</option>
+            <option value="efectivo">Efectivo</option>
+            <option value="transferencia">Transf.</option>
+            <option value="mixto">Mixto</option>
           </select>
         </div>
         <div class="form-group">
           <label class="form-label">Estado</label
           ><select class="form-select" id="editSaleStatus" style="min-height: 40px">
-            <option value="pagado">✅ Pagado</option>
-            <option value="pendiente">⏳ Pendiente</option>
+            <option value="pagado">Pagado</option>
+            <option value="pendiente">Pendiente</option>
           </select>
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="app.hideModal('editSaleModal')">Cancelar</button>
-          <button class="btn btn-success" onclick="app.saveEditedSale()">💾 Guardar</button>
+          <button class="btn btn-success" onclick="app.saveEditedSale()"><i class="ic ic-save"></i> Guardar</button>
         </div>
       </div>
     </div>
@@ -1522,7 +1456,7 @@
     <div class="modal-overlay" id="saleDetailModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title">📄 Detalle</h3>
+          <h3 class="modal-title"><i class="ic ic-file-text"></i> Detalle</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('saleDetailModal')">
             &times;
           </button>
@@ -1546,7 +1480,7 @@
     <div class="modal-overlay" id="resetDayModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title">🔄 Reset Día</h3>
+          <h3 class="modal-title"><i class="ic ic-refresh-cw"></i> Reset Día</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('resetDayModal')">
             &times;
           </button>
@@ -1567,7 +1501,7 @@
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="app.hideModal('resetDayModal')">Cancelar</button>
-          <button class="btn btn-danger" onclick="app.resetDay()">🔄 Confirmar</button>
+          <button class="btn btn-danger" onclick="app.resetDay()"><i class="ic ic-refresh-cw"></i> Confirmar</button>
         </div>
       </div>
     </div>
@@ -1575,7 +1509,7 @@
     <div class="modal-overlay" id="goalModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title">🎯 Meta</h3>
+          <h3 class="modal-title"><i class="ic ic-target"></i> Meta</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('goalModal')">
             &times;
           </button>
@@ -1586,7 +1520,7 @@
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="app.hideModal('goalModal')">Cancelar</button>
-          <button class="btn btn-success" onclick="app.saveGoal()">💾 Guardar</button>
+          <button class="btn btn-success" onclick="app.saveGoal()"><i class="ic ic-save"></i> Guardar</button>
         </div>
       </div>
     </div>
@@ -1594,7 +1528,7 @@
     <div class="modal-overlay" id="addClientModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title">👤 Cliente</h3>
+          <h3 class="modal-title"><i class="ic ic-user"></i> Cliente</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.closeClientModal()">
             &times;
           </button>
@@ -1618,7 +1552,7 @@
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="app.closeClientModal()">Cancelar</button>
-          <button class="btn btn-success" onclick="app.saveClient()">💾 Guardar</button>
+          <button class="btn btn-success" onclick="app.saveClient()"><i class="ic ic-save"></i> Guardar</button>
         </div>
       </div>
     </div>
@@ -1641,7 +1575,7 @@
     <div class="modal-overlay" id="syncModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title">☁️ Sincronización</h3>
+          <h3 class="modal-title"><i class="ic ic-cloud"></i> Sincronización</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('syncModal')">
             &times;
           </button>
@@ -1655,10 +1589,11 @@
 
     <div class="cart-bar" id="cartBar">
       <button class="cart-bar-info" onclick="app.scrollToCart()" aria-label="Ver pedido">
-        🛒 <span id="cartBarCount">0</span> · <span id="cartBarTotal">$0</span></button
-      ><div class="cart-bar-actions"><button class="btn btn-outline btn-lg table-send-btn" onclick="app.openTableSend()">
-        🍽️ <span class="table-send-short">Mesa</span></button
-      ><button class="btn btn-primary btn-lg" onclick="app.showCheckout()">
+        <span class="bar-count">Ver pedido · <span id="cartBarCount">0</span> prod.</span>
+        <span class="roll" id="cartBarTotal"><span>$ 0</span></span><i class="ic ic-chevron-up bar-chev"></i></button
+      ><div class="cart-bar-actions"><button class="btn btn-outline table-send-btn" onclick="app.openTableSend()">
+        <i class="fas fa-utensils"></i> <span class="table-send-short">Mesa</span></button
+      ><button class="btn btn-primary" onclick="app.showCheckout()">
         <i class="fas fa-credit-card"></i> Cobrar
       </button></div>
     </div>

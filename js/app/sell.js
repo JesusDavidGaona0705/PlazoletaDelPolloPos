@@ -3,7 +3,7 @@
 Object.assign(POSApp.prototype, {
   renderProductCard(p) {
     const info = this.getChickenInfo(p);
-    let stockText = `Stock:${Utils.formatNumber(p.stock)}`;
+    let stockText = `${Utils.formatNumber(p.stock)} und`;
     let lowStock = false;
     let noStock = false;
     let stockAlert = "";
@@ -13,7 +13,8 @@ Object.assign(POSApp.prototype, {
       noStock = avail + 1e-9 < info.units;
     } else if (p.stock <= 3) {
       lowStock = true;
-      if (p.stock > 0) stockAlert = '<div class="stock-alert">⚠️</div>';
+      if (p.stock > 0) stockText = `Quedan ${Utils.formatNumber(p.stock)}`;
+      else stockText = "Agotado";
     }
     const classes = [
       "product-card",
@@ -24,10 +25,15 @@ Object.assign(POSApp.prototype, {
     const picture = p.image
       ? `<img src="${p.image}" class="product-image">`
       : `<div class="product-image-placeholder">${Utils.sanitizeInput(this.emojiOf(p))}</div>`;
+    const nv = p.hasVariants && p.variants ? p.variants.length : 0;
     return `
-      <div class="${classes}" onclick="app.handleProductClick('${p.id}')">
+      <div class="${classes}" data-pid="${Utils.sanitizeInput(p.id)}" role="button" tabindex="0"
+        aria-label="${Utils.sanitizeInput(p.name)}, ${Utils.formatCurrency(p.price)}"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"
+        onclick="app.handleProductClick('${p.id}')">
         ${stockAlert}
-        ${p.hasVariants ? '<div class="product-variants-badge"><i class="fas fa-list"></i></div>' : ""}
+        <span class="in-cart-qty"></span>
+        ${nv ? `<div class="product-variants-badge" title="${nv} opciones"><i class="fas fa-list"></i>${nv}</div>` : ""}
         ${picture}
         <div class="product-name">${Utils.sanitizeInput(p.name)}</div>
         <div class="product-price">${Utils.formatCurrency(p.price)}</div>
@@ -39,22 +45,30 @@ Object.assign(POSApp.prototype, {
   renderSellSections() {
     const box = document.getElementById("sellSections");
     if (!box) return;
+    const q = (this._sellQuery || "").trim().toLowerCase();
     const sections = this.getCategories()
-      .map((c) => ({ c, items: this.getProductsByCategory(c.id) }))
+      .map((c) => ({
+        c,
+        items: this.getProductsByCategory(c.id).filter(
+          (p) => !q || String(p.name).toLowerCase().includes(q),
+        ),
+      }))
       .filter((s) => s.items.length > 0);
+    const nav = document.getElementById("sellCatNav");
     if (sections.length === 0) {
-      box.innerHTML =
-        '<div class="empty-state"><i class="fas fa-box-open"></i><p>Sin productos</p></div>';
+      if (nav) nav.style.display = "none";
+      box.innerHTML = q
+        ? `<div class="no-results" style="display:block"><i class="fas fa-search"></i>Ningún producto coincide con «${Utils.sanitizeInput(q)}»</div>`
+        : '<div class="empty-state"><i class="fas fa-box-open"></i><p>Sin productos</p></div>';
       return;
     }
-    const nav = document.getElementById("sellCatNav");
     if (nav) {
       nav.style.display = sections.length > 1 ? "" : "none";
       nav.innerHTML = sections
         .map(
-          ({ c }) =>
+          ({ c, items }) =>
             `<button type="button" class="sell-cat-chip" data-cat="${Utils.sanitizeInput(c.id)}"
-              onclick="app.jumpToCategory(this.dataset.cat)">${Utils.sanitizeInput(c.emoji)} ${Utils.sanitizeInput(c.name)}</button>`,
+              onclick="app.jumpToCategory(this.dataset.cat)">${Utils.sanitizeInput(c.name)} <b class="num">${items.length}</b></button>`,
         )
         .join("");
     }
@@ -63,12 +77,12 @@ Object.assign(POSApp.prototype, {
         const kind = this.categoryKind(c.id);
         let count = `${items.length} productos`;
         if (kind === "asado")
-          count = `${Utils.formatChickens(this.state.chickens.cooked)} asados`;
+          count = `<span class="num">${Utils.formatChickens(this.state.chickens.cooked)}</span> asados disponibles`;
         if (kind === "broaster")
-          count = `${Utils.formatChickens(this.state.chickens.raw)} crudos`;
+          count = `<span class="num">${Utils.formatChickens(this.state.chickens.raw)}</span> crudos disponibles`;
         return `
-        <div class="product-section" data-category="${Utils.sanitizeInput(c.id)}">
-          <div class="product-section-header" style="border-left-color:${this.categoryColor(c)}">
+        <div class="product-section" data-category="${Utils.sanitizeInput(c.id)}" style="--cat:${this.categoryColor(c)}">
+          <div class="product-section-header">
             <span class="section-emoji">${Utils.sanitizeInput(c.emoji)}</span>
             <span class="section-title">${Utils.sanitizeInput(c.name)}</span>
             <span class="section-count">${count}</span>
@@ -104,7 +118,7 @@ Object.assign(POSApp.prototype, {
     if (info) {
       const avail = this.state.chickens[info.source] || 0;
       if (avail + 1e-9 < info.units) {
-        const msg = `⚠️ Solo hay ${Utils.formatChickens(avail)} ${SOURCE_LABEL[info.source]}. ¿Vender de todos modos?`;
+        const msg = `Solo hay ${Utils.formatChickens(avail)} ${SOURCE_LABEL[info.source]}. ¿Vender de todos modos?`;
         if (!confirm(msg)) return;
       }
     }
@@ -157,8 +171,8 @@ Object.assign(POSApp.prototype, {
         emoji: (v && v.emoji) || this.emojiOf(p),
         ...this.chickenFields(p),
       });
+    this._bumpPid = pid;
     this.renderCart();
-    Toast.success("Agregado");
     if (navigator.vibrate)
       try {
         navigator.vibrate(12);
@@ -239,7 +253,7 @@ Object.assign(POSApp.prototype, {
       Utils.formatCurrency(this.getCartTotal());
     const src = this.checkoutSource;
     document.getElementById("checkoutDiscountInfo").textContent = src
-      ? `🍽️ ${src.label} · ${src.partial ? "pago parcial (cuenta dividida)" : "cuenta completa"}`
+      ? `${src.label} · ${src.partial ? "pago parcial (cuenta dividida)" : "cuenta completa"}`
       : this.getCartDiscount() > 0
         ? `Desc: -${Utils.formatCurrency(this.getCartDiscount())}`
         : "";
@@ -268,6 +282,8 @@ Object.assign(POSApp.prototype, {
       );
     this.updateCheckoutRules();
     this.renderQuickCashButtons();
+    const amt = document.getElementById("checkoutBtnAmount");
+    if (amt) amt.textContent = Utils.formatCurrency(this.getCartTotal());
     this.showModal("checkoutModal");
   },
 
@@ -340,12 +356,12 @@ Object.assign(POSApp.prototype, {
       const ch = cash - t;
       if (ch >= 0)
         c.innerHTML = `<div class="change-display">
-          <div class="change-label">💰 Cambio</div>
+          <div class="change-label">Cambio</div>
           <div class="change-amount">${Utils.formatCurrency(ch)}</div></div>`;
       else
         c.innerHTML = `<div
             class="change-display insufficient">
-          <div class="change-label">⚠️ Faltan</div>
+          <div class="change-label">Faltan</div>
           <div class="change-amount">${Utils.formatCurrency(Math.abs(ch))}</div></div>`;
     } else {
       d.textContent = "$0";
@@ -434,7 +450,7 @@ Object.assign(POSApp.prototype, {
     if (src) sale.table = src.label;
     if (sale.status === "pagado") {
       this.state.sales.push(sale);
-      Toast.success("✅ Venta");
+      Toast.success("Venta registrada");
     } else {
       this.state.pendingSales.push(sale);
       Toast.info("Pendiente");
@@ -457,20 +473,24 @@ Object.assign(POSApp.prototype, {
 
   renderCart() {
     const c = document.getElementById("cartItems");
-    document.getElementById("cartCount").textContent =
-      `(${this.state.cart.length})`;
+    const units = this.state.cart.reduce((q, i) => q + i.quantity, 0);
+    document.getElementById("cartCount").textContent = Utils.formatNumber(units);
     if (this.state.cart.length === 0) {
       c.innerHTML =
-        '<div class="empty-state"><i class="fas fa-shopping-basket"></i><p>Toca productos</p></div>';
+        '<div class="empty-state"><i class="fas fa-shopping-basket"></i><p><b>Pedido vacío</b><br>Toca un producto para empezar</p></div>';
     } else {
+      /* Solo las filas nuevas se animan; las que ya estaban solo cambian sus números */
+      const before = new Set(
+        Array.from(c.querySelectorAll(".cart-item")).map((e) => e.dataset.key),
+      );
       c.innerHTML = this.state.cart
         .map(
           (i) =>
-            `<div class="cart-item"><div class="cart-item-info"><div class="cart-item-name">${Utils.sanitizeInput(i.emoji || "📦")} ${Utils.sanitizeInput(i.name)}</div><div class="cart-item-price">${Utils.formatCurrency(i.price)} × ${Utils.formatNumber(i.quantity)} = ${Utils.formatCurrency(i.price * i.quantity)}</div>
+            `<div class="cart-item${before.has(i.cartKey) ? "" : " is-new"}" data-key="${Utils.sanitizeInput(i.cartKey)}"><div class="cart-item-info"><div class="cart-item-name">${Utils.sanitizeInput(i.name)}</div><div class="cart-item-price">${Utils.formatCurrency(i.price)} c/u</div>
               </div>
               <div class="cart-item-controls">
-              <button class="qty-btn"
-              onclick="app.updateCartQuantity('${i.cartKey}',-1)">−</button><span class="qty-value">${Utils.formatNumber(i.quantity)}</span><button class="qty-btn" onclick="app.updateCartQuantity('${i.cartKey}',1)">+</button></div></div>`,
+              <button class="qty-btn" aria-label="Quitar uno"
+              onclick="app.updateCartQuantity('${i.cartKey}',-1)"><i class="ic ic-minus"></i></button><span class="qty-value">${Utils.formatNumber(i.quantity)}</span><button class="qty-btn" aria-label="Agregar uno" onclick="app.updateCartQuantity('${i.cartKey}',1)"><i class="ic ic-plus"></i></button></div><div class="cart-line-total">${Utils.formatCurrency(i.price * i.quantity)}</div></div>`,
         )
         .join("");
     }
@@ -482,17 +502,44 @@ Object.assign(POSApp.prototype, {
       disc > 0 ? "flex" : "none";
     document.getElementById("cartDiscount").textContent =
       "-" + Utils.formatCurrency(disc);
-    document.getElementById("cartTotal").textContent = Utils.formatCurrency(
-      this.getCartTotal(),
-    );
+    const total = this.getCartTotal();
+    const dir = total - (this._lastCartTotal || 0);
+    this._lastCartTotal = total;
+    Utils.roll(document.getElementById("cartTotal"), Utils.formatCurrency(total), dir);
     const bar = document.getElementById("cartBar");
     if (bar) {
-      const n = this.state.cart.reduce((q, i) => q + i.quantity, 0);
-      bar.classList.toggle("has-items", n > 0);
+      bar.classList.toggle("has-items", units > 0);
       document.getElementById("cartBarCount").textContent =
-        Utils.formatNumber(n);
-      document.getElementById("cartBarTotal").textContent =
-        Utils.formatCurrency(this.getCartTotal());
+        Utils.formatNumber(units);
+      Utils.roll(document.getElementById("cartBarTotal"), Utils.formatCurrency(total), dir);
     }
+    this.updateCartBadges(this._bumpPid);
+    this._bumpPid = null;
+  },
+
+  /* Cantidad de cada producto dentro del pedido, sobre su tarjeta. */
+  updateCartBadges(bumpPid) {
+    const qty = {};
+    this.state.cart.forEach((i) => {
+      qty[i.productId] = (qty[i.productId] || 0) + i.quantity;
+    });
+    document.querySelectorAll("#sellSections .product-card[data-pid]").forEach((el) => {
+      const q = qty[el.dataset.pid] || 0;
+      el.classList.toggle("in-cart", q > 0);
+      const b = el.querySelector(".in-cart-qty");
+      if (!b) return;
+      if (q) b.textContent = Utils.formatNumber(q);
+      if (bumpPid && el.dataset.pid === bumpPid && b.animate && !Utils.reducedMotion())
+        b.animate(
+          [{ transform: "scale(1)" }, { transform: "scale(1.28)" }, { transform: "scale(1)" }],
+          { duration: 280, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+        );
+    });
+  },
+
+  setSellQuery(v) {
+    this._sellQuery = v || "";
+    this.renderSellSections();
+    this.updateCartBadges();
   },
 });

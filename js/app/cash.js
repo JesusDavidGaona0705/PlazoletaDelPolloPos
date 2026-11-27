@@ -101,10 +101,10 @@ Object.assign(POSApp.prototype, {
     );
     Toast.success(
       diff === 0
-        ? "✅ Perfecto"
+        ? "Perfecto"
         : diff > 0
-          ? `⚠️ Sobrante: ${Utils.formatCurrency(diff)}`
-          : `⚠️ Faltante: ${Utils.formatCurrency(Math.abs(diff))}`,
+          ? `Sobrante: ${Utils.formatCurrency(diff)}`
+          : `Faltante: ${Utils.formatCurrency(Math.abs(diff))}`,
     );
   },
 
@@ -124,7 +124,7 @@ Object.assign(POSApp.prototype, {
     if (w) {
       w.style.display = open.length ? "block" : "none";
       w.textContent = open.length
-        ? `⚠️ Hay ${open.length} mesa(s) abiertas sin cobrar (${open.map((o) => this.orderLabel(o)).join(", ")}). No se borran: siguen abiertas y cuentan como venta cuando se cobren. Sus pollos ya se descontaron hoy; si mañana se cancelan, vuelven al inventario.`
+        ? `Hay ${open.length} mesa(s) abiertas sin cobrar (${open.map((o) => this.orderLabel(o)).join(", ")}). No se borran: siguen abiertas y cuentan como venta cuando se cobren. Sus pollos ya se descontaron hoy; si mañana se cancelan, vuelven al inventario.`
         : "";
     }
     this.showModal("resetDayModal");
@@ -188,7 +188,7 @@ Object.assign(POSApp.prototype, {
     this.saveState();
     this.render();
     this.logActivity("Día reseteado");
-    Toast.success("✅ Nuevo día iniciado · fondo de caja en $0");
+    Toast.success("Nuevo día iniciado · fondo de caja en $0");
   },
 
   renderExpenses() {

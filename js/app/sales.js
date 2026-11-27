@@ -324,7 +324,7 @@ Object.assign(POSApp.prototype, {
         justify-content:space-between;
         margin-bottom:.2rem;
         font-size:.8rem">
-      <span>Método:</span><strong>${s.paymentMethod === "efectivo" ? "💵 Efectivo" : s.paymentMethod === "transferencia" ? " Transf." : "🔄 Mixto"}</strong></div>${
+      <span>Método:</span><strong>${s.paymentMethod === "efectivo" ? '<i class="ic ic-banknote"></i> Efectivo' : s.paymentMethod === "transferencia" ? '<i class="ic ic-smartphone"></i> Transferencia' : '<i class="ic ic-arrow-left-right"></i> Mixto'}</strong></div>${
         s.cashReceived
           ? `<div
           style="display:flex;
@@ -339,19 +339,18 @@ Object.assign(POSApp.prototype, {
           : ""
       }${s.notes ? `<div style="margin-top:.4rem;font-size:.75rem;color:var(--tx2)"><strong>Notas:</strong> ${Utils.sanitizeInput(s.notes)}</div>` : ""}</div>
       <div
-          style="background:linear-gradient(135deg,var(--primary),var(--primary-dark));
-        color:#fff;
-        padding:.85rem;
-        border-radius:var(--rs);
-        text-align:center">
+          style="background:var(--bg3);
+        padding:.85rem 1rem;
+        border-radius:var(--r);
+        display:flex;align-items:baseline;justify-content:space-between">
       <div
-          style="font-size:.75rem;opacity:.9">TOTAL</div>
-      <div
-          style="font-size:1.75rem;font-weight:700">${Utils.formatCurrency(s.total)}</div>
+          style="font-size:.9rem;color:var(--tx2)">Total</div>
+      <div class="num"
+          style="font-size:1.75rem;font-weight:600;letter-spacing:-.04em">${Utils.formatCurrency(s.total)}</div>
       </div>
       <div
           style="text-align:center;margin-top:.4rem">
-      <span class="status-badge status-${s.status === "pagado" ? "paid" : "pending"}">${s.status === "pagado" ? "✅ Pagado" : "⏳ Pendiente"}</span></div>`;
+      <span class="status-badge status-${s.status === "pagado" ? "paid" : "pending"}">${s.status === "pagado" ? '<i class="ic ic-circle-check"></i> Pagado' : '<i class="ic ic-hourglass"></i> Pendiente'}</span></div>`;
     this.showModal("saleDetailModal");
   },
 
@@ -471,7 +470,7 @@ Object.assign(POSApp.prototype, {
             <div
                 style="display:flex;gap:.3rem;align-items:center;flex-wrap:wrap">
             <div class="sale-amount">${Utils.formatCurrency(s.total)}</div><button class="btn btn-success btn-sm" onclick="app.markAsPaid('${s.id}')"
-              style="min-height:32px">✅</button><button class="btn btn-outline btn-sm"
+              style="min-height:32px"><i class="ic ic-check"></i></button><button class="btn btn-outline btn-sm"
               onclick="app.requestEditSale('${s.id}',true)" style="min-height:32px"><i class="fas fa-edit"></i></button>${this.currentRole === "admin" ? `<button class="btn btn-danger btn-sm" onclick="app.requestDeleteSale('${s.id}',true)" style="min-height:32px" title="Eliminar factura"><i class="fas fa-trash"></i></button>` : ""}</div></div>`,
       )
       .join("");

@@ -312,7 +312,7 @@ Object.assign(POSApp.prototype, {
     this.state.tempVariants = p.hasVariants ? [...p.variants] : [];
     this.toggleVariantsForm();
     this.renderVariantsPreview();
-    document.getElementById("addProductModalTitle").textContent = "✏️ Editar";
+    document.getElementById("addProductModalTitle").textContent = "Editar producto";
     this.showModal("addProductModal");
   },
 
@@ -353,7 +353,7 @@ Object.assign(POSApp.prototype, {
     document.getElementById("productImageInput").value = "";
     document.getElementById("imagePreview").style.display = "none";
     document.getElementById("variantsFormSection").style.display = "none";
-    document.getElementById("addProductModalTitle").textContent = "➕ Producto";
+    document.getElementById("addProductModalTitle").textContent = "Nuevo producto";
     this.state.tempVariants = [];
     this.state.tempImageData = null;
     this.renderVariantsPreview();
@@ -447,7 +447,7 @@ Object.assign(POSApp.prototype, {
           ${picture}
           <div class="product-manage-info">
             <div class="product-manage-name">
-              ${Utils.sanitizeInput(p.name)} ${p.favorite ? "⭐" : ""} ${inactive}
+              ${Utils.sanitizeInput(p.name)} ${p.favorite ? '<i class="ic ic-star" style="color:#eab308"></i>' : ""} ${inactive}
             </div>
             <div class="product-manage-meta">
               ${Utils.formatCurrency(p.price)}${portion}${variants}
@@ -455,7 +455,7 @@ Object.assign(POSApp.prototype, {
           </div>
           <div style="display:flex;gap:.2rem">
             <button class="icon-btn" onclick="app.toggleProductActive('${p.id}')"
-              title="${on ? "Desactivar" : "Activar"}">
+              title="${on ? "Desactivar" : "Activar"}" aria-label="${on ? "Desactivar producto" : "Activar producto"}">
               <i class="fas fa-${on ? "pause" : "play"}"></i>
             </button>
             <button class="icon-btn" onclick="app.editProduct('${p.id}')" title="Editar">
@@ -528,7 +528,7 @@ Object.assign(POSApp.prototype, {
       .reverse()
       .map(
         (h) =>
-          `<div class="sale-item"><div class="sale-info"><div class="sale-id">${h.type === "entrada" ? "📥 Entrada" : "📤 Salida"}</div><div class="sale-details">${Utils.formatDate(h.timestamp)} - ${Utils.sanitizeInput(h.productName)}${h.supplier ? ` - ${Utils.sanitizeInput(h.supplier)}` : ""}</div></div><div class="sale-amount" style="color:${h.type === "entrada" ? "var(--success)" : "var(--danger)"}">${h.type === "entrada" ? "+" : "-"}${Utils.formatNumber(h.quantity)}</div></div>`,
+          `<div class="sale-item"><div class="sale-info"><div class="sale-id">${h.type === "entrada" ? '<i class="ic ic-download"></i> Entrada' : '<i class="ic ic-upload"></i> Salida'}</div><div class="sale-details">${Utils.formatDate(h.timestamp)} - ${Utils.sanitizeInput(h.productName)}${h.supplier ? ` - ${Utils.sanitizeInput(h.supplier)}` : ""}</div></div><div class="sale-amount" style="color:${h.type === "entrada" ? "var(--success)" : "var(--danger)"}">${h.type === "entrada" ? "+" : "-"}${Utils.formatNumber(h.quantity)}</div></div>`,
       )
       .join("");
   },

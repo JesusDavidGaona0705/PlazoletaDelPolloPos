@@ -278,7 +278,7 @@ Object.assign(POSApp.prototype, {
     this.logActivity(
       `${label}: pedido de ${Utils.formatCurrency(lines.reduce((t, i) => t + i.price * i.quantity, 0))}`,
     );
-    Toast.success(`🍽️ Enviado a ${label}`);
+    Toast.success(`Enviado a ${label}`);
     if (print) this.printComanda(order.id, batch);
   },
 
@@ -327,10 +327,11 @@ Object.assign(POSApp.prototype, {
     this.renderTableTarget();
     const box = document.getElementById("tablesGrid");
     if (!box) return;
-    document.getElementById("tablesCount").textContent =
-      `(${Utils.formatNumber(list.length)})`;
-    document.getElementById("tablesSummary").textContent = list.length
-      ? `${list.length} abierta(s) · ${Utils.formatCurrency(list.reduce((t, o) => t + this.orderTotal(o.id), 0))} por cobrar`
+    document.getElementById("tablesCount").textContent = Utils.formatNumber(
+      list.length,
+    );
+    document.getElementById("tablesSummary").innerHTML = list.length
+      ? `<b>${list.length} ${list.length === 1 ? "abierta" : "abiertas"}</b> · <span class="num">${Utils.formatCurrency(list.reduce((t, o) => t + this.orderTotal(o.id), 0))}</span> por cobrar`
       : "Sin mesas abiertas";
     const tile = (o, name, onclick) => {
       const sel = o && o.id === this.tableTarget;
@@ -416,7 +417,7 @@ Object.assign(POSApp.prototype, {
     const groups = (this._groups = this.orderGroups(o.id));
     const split = this._split;
     document.getElementById("tableDetailTitle").textContent =
-      `${o.table ? "🍽️" : "👤"} ${this.orderLabel(o)}`;
+      `${o.table ? '<i class="ic ic-utensils"></i>' : '<i class="ic ic-user"></i>'} ${this.orderLabel(o)}`;
     document.getElementById("tableDetailMeta").textContent =
       `Abierta hace ${this.minutesAgo(o.openedAt)}${o.by ? " · " + o.by : ""}`;
     const rows = groups.map((g, k) => {
@@ -429,9 +430,9 @@ Object.assign(POSApp.prototype, {
              <span class="qty-value">${Utils.formatNumber(g.qty)}</span>
              <button class="qty-btn" onclick="app.changeGroupQty(${k},1)" aria-label="Agregar uno">+</button></div>`;
       return `<div class="cart-item ${split && sq ? "split-on" : ""}"><div class="cart-item-info">
-          <div class="cart-item-name">${Utils.sanitizeInput(g.emoji || "📦")} ${Utils.sanitizeInput(g.name)}</div>
+          <div class="cart-item-name">${Utils.sanitizeInput(g.name)}</div>
           <div class="cart-item-price">${Utils.formatCurrency(g.price)} × ${Utils.formatNumber(g.qty)} = ${Utils.formatCurrency(g.price * g.qty)}</div>
-          ${g.notes.length ? `<div class="td-note">📝 ${Utils.sanitizeInput(g.notes.join(" · "))}</div>` : ""}
+          ${g.notes.length ? `<div class="td-note"><i class="ic ic-notebook-pen"></i> ${Utils.sanitizeInput(g.notes.join(" · "))}</div>` : ""}
         </div>${controls}</div>`;
     });
     document.getElementById("tableDetailItems").innerHTML = rows.length
@@ -484,7 +485,7 @@ Object.assign(POSApp.prototype, {
         if (
           avail + 1e-9 < info.units &&
           !confirm(
-            `⚠️ Solo hay ${Utils.formatChickens(avail)} ${SOURCE_LABEL[info.source]}. ¿Agregar de todos modos?`,
+            `Solo hay ${Utils.formatChickens(avail)} ${SOURCE_LABEL[info.source]}. ¿Agregar de todos modos?`,
           )
         )
           return;

@@ -207,7 +207,7 @@ const Cloud = (() => {
     );
     if (!errShown && typeof Toast !== "undefined") {
       errShown = true;
-      Toast.error("☁️ No se pudo sincronizar: " + code);
+      Toast.error("No se pudo sincronizar: " + code);
     }
   }
 
@@ -347,11 +347,11 @@ const Cloud = (() => {
     permNote =
       "Las reglas de Firebase no permiten: " +
       list.join(", ") +
-      ". Lo demás sí se sincroniza. Pega las reglas nuevas (☁️ → Opciones avanzadas → Reglas).";
+      ". Lo demás sí se sincroniza. Pega las reglas nuevas (Sincronización → Opciones avanzadas → Reglas).";
     if (modalOpen()) renderModal();
     clearTimeout(noteDenied.t);
     noteDenied.t = setTimeout(() => {
-      Toast.warning("☁️ Faltan permisos en Firebase para: " + list.join(", "));
+      Toast.warning("Faltan permisos en Firebase para: " + list.join(", "));
     }, 300);
   }
   /* Datos que llegan de la nube: ids seguros y valores conocidos (evita inyectar código) */
@@ -618,7 +618,7 @@ const Cloud = (() => {
       if (app.currentRole) app.render();
       if (newSales > 0 && !adopt)
         Toast.info(
-          "🔔 " +
+          '' +
             (newSales === 1
               ? "Nueva venta registrada"
               : newSales + " ventas nuevas") +
@@ -720,7 +720,7 @@ const Cloud = (() => {
       }).catch(() => {});
       if (notifiedOffline) {
         notifiedOffline = false;
-        Toast.success("☁️ Conexión restablecida");
+        Toast.success("Conexión restablecida");
       }
       if (ready) {
         setStatus("online");
@@ -1033,7 +1033,7 @@ const Cloud = (() => {
           const n = Object.keys(requests).length;
           if (n)
             Toast.info(
-              n + " solicitud(es) de acceso pendientes (☁️ Sincronización)",
+              n + " solicitud(es) de acceso pendientes (Sincronización)",
             );
         });
     }
@@ -1332,7 +1332,7 @@ const Cloud = (() => {
       me = { r: "admin", e: e };
       staff = Object.assign({}, staff, { [user.uid]: { r: "admin", e: e } });
       Toast.success(
-        "✅ Cuenta de administrador creada. Ahora actualiza las reglas de Firebase (abajo).",
+        "Cuenta de administrador creada. Ahora actualiza las reglas de Firebase (abajo).",
       );
       gate();
       renderModal();
@@ -1363,7 +1363,7 @@ const Cloud = (() => {
         .child("requests/" + uid)
         .remove()
         .catch(() => {});
-      Toast.success("✅ Cuenta agregada: " + e);
+      Toast.success("Cuenta agregada: " + e);
       if ($("accNewEmail")) $("accNewEmail").value = "";
       if ($("accNewPass")) $("accNewPass").value = "";
     } catch (err) {
@@ -1482,10 +1482,10 @@ const Cloud = (() => {
             (d) =>
               '<div class="sync-dev">' +
               (d.id === deviceId
-                ? "📍 Este dispositivo"
+                ? '<i class="ic ic-map-pin"></i> Este dispositivo'
                 : d.k === "Celular"
-                  ? "📱 Celular"
-                  : "💻 Computador") +
+                  ? '<i class="ic ic-smartphone"></i> Celular'
+                  : '<i class="ic ic-laptop"></i> Computador') +
               "</div>",
           )
           .join("")
@@ -1499,7 +1499,7 @@ const Cloud = (() => {
       "</b></div>" +
       (statusMsg ? '<p class="sync-note">' + esc(statusMsg) + "</p>" : "") +
       (permNote
-        ? '<p class="sync-note" style="color:var(--warning,#f59e0b)">⚠️ ' +
+        ? '<p class="sync-note" style="color:var(--warning,#f59e0b)"><i class="ic ic-triangle-alert"></i> ' +
           esc(permNote) +
           "</p>"
         : "") +
@@ -1525,7 +1525,7 @@ const Cloud = (() => {
     if (emailUser())
       h +=
         `<div class="form-group">
-          <label class="form-label">Tu cuenta</label><div class="sync-dev">👤 ` +
+          <label class="form-label">Tu cuenta</label><div class="sync-dev"><i class="ic ic-user"></i> ` +
         esc(user.email) +
         " · <b>" +
         (myRole() === "admin" ? "Administrador" : "Empleado") +
@@ -1537,7 +1537,7 @@ const Cloud = (() => {
           <button
             class="btn btn-outline btn-sm"
             style="margin-top:.4rem"
-            onclick="Cloud.resetMine()">🔑 Cambiar mi contraseña</button></div>`;
+            onclick="Cloud.resetMine()"><i class="ic ic-key-round"></i> Cambiar mi contraseña</button></div>`;
     let adv = "";
     if (admin) {
       adv +=
@@ -1548,7 +1548,7 @@ const Cloud = (() => {
         esc(storeId) +
         `" autocapitalize="off"
         autocomplete="off"
-        spellcheck="false"><p class="sync-note">⚠️ Solo cámbialo si sabes lo que haces: todos los dispositivos deben usar el mismo código. Pide la contraseña de administrador.</p>
+        spellcheck="false"><p class="sync-note"><i class="ic ic-triangle-alert"></i> Solo cámbialo si sabes lo que haces: todos los dispositivos deben usar el mismo código. Pide la contraseña de administrador.</p>
         </div><button
             class="btn btn-outline"
             style="width:100%"
@@ -1558,7 +1558,7 @@ const Cloud = (() => {
       h += `<div class="sync-sep">
           </div>
           <div class="form-group">
-          <label class="form-label">🔐 Cuentas del negocio</label>`;
+          <label class="form-label"><i class="ic ic-lock"></i> Cuentas del negocio</label>`;
       if (!acc) {
         h +=
           `<p class="sync-note">Ahora cualquiera con el enlace y el código puede entrar. Crea la cuenta del administrador para exigir correo y contraseña (los empleados se agregan después).</p>` +
@@ -1584,7 +1584,7 @@ const Cloud = (() => {
             const s = staff[uid] || {};
             return (
               '<div class="sync-dev sync-staff"><span>' +
-              (s.r === "admin" ? "🛡️" : "👤") +
+              (s.r === "admin" ? '<i class="ic ic-shield-check"></i>' : '<i class="ic ic-user"></i>') +
               " " +
               esc(s.e || uid) +
               " <small>(" +
@@ -1592,7 +1592,7 @@ const Cloud = (() => {
               ")</small></span>" +
               '<button class="btn btn-outline btn-sm" title="Enviar correo para cambiar la contraseña" onclick="Cloud.resetStaff(\'' +
               esc(uid) +
-              "')\">🔑</button>" +
+              "')\"><i class='ic ic-key-round'></i></button>" +
               (user && uid === user.uid
                 ? ""
                 : '<button class="btn btn-outline btn-sm" onclick="Cloud.removeStaff(\'' +
@@ -1605,7 +1605,7 @@ const Cloud = (() => {
         const reqs = Object.keys(requests || {})
           .map(
             (uid) =>
-              '<div class="sync-dev sync-staff"><span>🔔 ' +
+              '<div class="sync-dev sync-staff"><span><i class="ic ic-bell"></i> ' +
               esc((requests[uid] || {}).e || uid) +
               '</span><span><select class="form-select" id="reqRole_' +
               esc(uid) +
@@ -1673,7 +1673,7 @@ const Cloud = (() => {
     h +=
       `<div class="sync-sep">
         </div>
-        <details><summary class="sync-note" style="cursor:pointer">⚙️ Opciones avanzadas</summary>` +
+        <details><summary class="sync-note" style="cursor:pointer"><i class="ic ic-settings"></i> Opciones avanzadas</summary>` +
       (adv ||
         '<p class="sync-note">Solo el administrador puede ver estas opciones.</p>') +
       `</details>
@@ -1685,7 +1685,7 @@ const Cloud = (() => {
         ? `<button
             class="btn btn-primary"
             style="width:100%;margin-top:.5rem"
-            onclick="PWA.install()">📲 Instalar la app en este dispositivo</button>`
+            onclick="PWA.install()"><i class="ic ic-smartphone"></i> Instalar la app en este dispositivo</button>`
         : `<p
             class="sync-note"
             style="margin-top:.6rem">Para instalarla: en Android, menú ⋮ → «Instalar app»; en iPhone, Compartir → «Agregar a inicio».</p>`) +

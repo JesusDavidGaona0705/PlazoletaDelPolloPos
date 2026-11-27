@@ -3,7 +3,7 @@
    - Librerías, fuentes e íconos: se guardan al primer uso.
    - Página principal: busca la versión nueva en la red y, si no hay internet, usa la guardada.
    - No toca las conexiones a Firebase (base de datos y cuentas). */
-const VERSION='pollo-pos-2.3.1';
+const VERSION='pollo-pos-2.4.0';
 const PRECACHE = [
   './',
   'index.html',
@@ -34,14 +34,12 @@ const PRECACHE = [
   'js/app/tables.js',
   'js/app/reports.js',
   'js/main.js',
-  'vendor/fa/css/all.min.css',
-  'vendor/fa/webfonts/fa-solid-900.woff2',
-  'vendor/fa/webfonts/fa-regular-400.woff2',
-  'vendor/inter/inter.css',
-  'vendor/inter/inter-latin-400-normal.woff2',
-  'vendor/inter/inter-latin-500-normal.woff2',
-  'vendor/inter/inter-latin-600-normal.woff2',
-  'vendor/inter/inter-latin-700-normal.woff2',
+  'icons/logo-plazoleta.png',
+  'vendor/lucide/icons.css',
+  'vendor/geist/geist.css',
+  'vendor/geist/geist-latin-wght-normal.woff2',
+  'vendor/geist/geist-latin-ext-wght-normal.woff2',
+  'vendor/geist/geist-mono-latin-wght-normal.woff2',
   'vendor/firebase/firebase-app-compat.js',
   'vendor/firebase/firebase-database-compat.js',
   'vendor/firebase/firebase-auth-compat.js',

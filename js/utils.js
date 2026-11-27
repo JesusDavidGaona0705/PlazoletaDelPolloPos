@@ -162,6 +162,50 @@ const Utils = {
       r.readAsDataURL(file);
     });
   },
+
+  /* ¿El usuario pidió menos movimiento? */
+  reducedMotion() {
+    return !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  },
+
+  /* Cambia el texto de un total con una animación corta: los números "ruedan"
+     hacia arriba si suben y hacia abajo si bajan. El contenedor lleva la clase .roll. */
+  roll(el, text, dir) {
+    if (!el) return;
+    let cur = el.lastElementChild;
+    if (!cur) {
+      el.innerHTML = "<span></span>";
+      el.firstElementChild.textContent = text;
+      return;
+    }
+    if (cur.textContent === text) return;
+    /* Si cambia varias veces seguidas, solo queda el último valor */
+    Array.from(el.children).forEach((c) => c !== cur && c.remove());
+    if (this.reducedMotion() || !cur.animate) {
+      cur.textContent = text;
+      return;
+    }
+    const nx = document.createElement("span");
+    nx.textContent = text;
+    el.appendChild(nx);
+    const d = dir >= 0 ? 1 : -1;
+    const o = { duration: 260, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "forwards" };
+    cur.animate(
+      [
+        { transform: "translateY(0)", opacity: 1, filter: "blur(0)" },
+        { transform: `translateY(${-60 * d}%)`, opacity: 0, filter: "blur(2px)" },
+      ],
+      o,
+    );
+    nx.animate(
+      [
+        { transform: `translateY(${60 * d}%)`, opacity: 0, filter: "blur(2px)" },
+        { transform: "translateY(0)", opacity: 1, filter: "blur(0)" },
+      ],
+      o,
+    );
+    setTimeout(() => cur.remove(), 280);
+  },
 };
 
 const Toast = {
@@ -172,10 +216,8 @@ const Toast = {
     t.textContent = msg;
     c.appendChild(t);
     setTimeout(() => {
-      t.style.opacity = "0";
-      t.style.transform = "translateX(100%)";
-      t.style.transition = "all .3s";
-      setTimeout(() => t.remove(), 300);
+      t.classList.add("out");
+      setTimeout(() => t.remove(), 220);
     }, dur);
   },
   success(m) {

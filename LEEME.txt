@@ -140,3 +140,23 @@ CAMBIOS 2.3.1
     con un botón por mesa. Mesa ocupada (naranja): muestra el total y el tiempo; al tocarla se
     abre su detalle. Mesa libre: si hay productos en el pedido, se abre «Enviar a mesa» con esa
     mesa elegida. Los pedidos a nombre de un cliente aparecen después de las mesas numeradas.
+
+CAMBIOS 2.4.0 (rediseño visual)
+  - Estilo nuevo, limpio y moderno: fondo claro (con modo oscuro desde el botón de la luna), tarjetas
+    con borde fino, un solo color de acento (el amarillo del logo), tipografía Geist (cifras en Geist
+    Mono) e iconos de línea Lucide en lugar de emojis. Los emojis de tus productos y categorías se
+    conservan: son tuyos.
+  - Computador: menú lateral con el logo, indicador que se desliza y cabecera con el nombre de la
+    sección. Celular: barra inferior y barra negra con el total, «Mesa» y «Cobrar» que sube sola cuando
+    hay productos en el pedido.
+  - Inicio: cifras del día, accesos rápidos, inventario de pollos, meta y últimas ventas en dos columnas.
+  - Vender: el producto muestra cuántas unidades lleva en el pedido; cada línea del pedido tiene su total;
+    descuento, notas y cliente se pliegan; el total «rueda» al cambiar; buscador de productos
+    (en el computador, la tecla «/» lo activa).
+  - Ventanas: en el celular suben desde abajo; en el computador aparecen al centro. «Venta registrada»
+    dibuja una palomita. Los avisos llevan icono.
+  - Animaciones cortas (menos de 0,3 s) y se desactivan si el celular tiene «reducir movimiento».
+  - El cobro, el inventario de pollos, las mesas y la sincronización con Firebase funcionan igual:
+    no hay reglas nuevas que pegar.
+  - Los archivos vendor/fa (Font Awesome) y vendor/inter ya no se usan y se quitaron; ahora se usan
+    vendor/geist y vendor/lucide (copias locales, funcionan sin internet).

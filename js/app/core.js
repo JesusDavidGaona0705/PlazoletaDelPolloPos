@@ -156,7 +156,7 @@ class POSApp {
   }
 
   loadTheme() {
-    const t = Storage_get("theme", "dark");
+    const t = Storage_get("theme", "light");
     document.documentElement.setAttribute("data-theme", t);
     const i = document.querySelector("#themeToggle i");
     if (i) i.className = t === "light" ? "fas fa-moon" : "fas fa-sun";
@@ -219,6 +219,18 @@ class POSApp {
     document
       .getElementById("themeToggle")
       .addEventListener("click", () => this.toggleTheme());
+    /* Atajo: "/" lleva al buscador de productos (solo en Vender, sin escribir en otro campo) */
+    document.addEventListener("keydown", (e) => {
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (e.key !== "/" || /INPUT|TEXTAREA|SELECT/.test(tag)) return;
+      if (document.body.dataset.section !== "sell") return;
+      if (document.querySelector(".modal-overlay.active")) return;
+      const s = document.getElementById("sellSearch");
+      if (s) {
+        e.preventDefault();
+        s.focus();
+      }
+    });
     document.querySelectorAll("#paymentMethods .payment-method").forEach((m) =>
       m.addEventListener("click", () => {
         document

@@ -315,7 +315,7 @@ Object.assign(POSApp.prototype, {
           ),
         )
         .join("") +
-      tab("inactive", "🚫 Inactivos");
+      tab("inactive", "Inactivos");
   },
 
   selectManageCategory(id) {
@@ -334,7 +334,7 @@ Object.assign(POSApp.prototype, {
             `<option value="${Utils.sanitizeInput(c.id)}">
               ${Utils.sanitizeInput(c.emoji)} ${Utils.sanitizeInput(c.name)}</option>`,
         )
-        .join("") + '<option value="__new">➕ Nueva categoría…</option>';
+        .join("") + '<option value="__new">Nueva categoría…</option>';
     const first = this.getCategories()[0].id;
     sel.value =
       selected && this.getCategories().some((c) => c.id === selected)
@@ -413,7 +413,7 @@ Object.assign(POSApp.prototype, {
     document.getElementById("categoryEmoji").value = "";
     document.getElementById("categoryKind").value = "general";
     document.getElementById("categoryFormTitle").textContent =
-      "➕ Nueva categoría";
+      "Nueva categoría";
     document.getElementById("categoryCancelBtn").style.display = "none";
   },
 
@@ -424,7 +424,7 @@ Object.assign(POSApp.prototype, {
     document.getElementById("categoryEmoji").value = c.emoji;
     document.getElementById("categoryKind").value = this.categoryKind(c.id);
     document.getElementById("categoryFormTitle").textContent =
-      "✏️ Editar categoría";
+      "Editar categoría";
     document.getElementById("categoryCancelBtn").style.display = "";
     document.getElementById("categoryName").focus();
   },
