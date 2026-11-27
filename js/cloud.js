@@ -1170,6 +1170,45 @@ const Cloud = (() => {
       if (b) b.disabled = false;
     }
   }
+  /* «¿Olvidaste tu contraseña?»: muestra el aviso de «correo enviado» como en cualquier página.
+     El mensaje es el mismo exista o no la cuenta, para no revelar qué correos están registrados. */
+  let resetTimer = null,
+    resetEmail = "";
+  function startResetCountdown() {
+    clearInterval(resetTimer);
+    let left = 60;
+    const b = $("accResetResend");
+    const tick = () => {
+      if (!b) return;
+      b.disabled = left > 0;
+      b.textContent = left > 0 ? "Reenviar correo (" + left + " s)" : "Reenviar correo";
+      left--;
+      if (left < 0) clearInterval(resetTimer);
+    };
+    tick();
+    resetTimer = setInterval(tick, 1000);
+  }
+  function showResetSent(e) {
+    resetEmail = e;
+    if ($("accResetEmail")) $("accResetEmail").textContent = e;
+    if ($("accForm")) $("accForm").style.display = "none";
+    if ($("accResetSent")) $("accResetSent").style.display = "block";
+    startResetCountdown();
+  }
+  function closeResetSent() {
+    clearInterval(resetTimer);
+    if ($("accResetSent")) $("accResetSent").style.display = "none";
+    if ($("accForm")) $("accForm").style.display = "block";
+    if ($("accPass")) $("accPass").focus();
+  }
+  async function sendResetMail(e) {
+    try {
+      await auth.sendPasswordResetEmail(e);
+    } catch (err) {
+      /* Cuenta inexistente: se responde igual (no se revela). Los demás errores sí se avisan. */
+      if (err.code !== "auth/user-not-found") throw err;
+    }
+  }
   async function resetFromForm() {
     const e = val("accEmail");
     formErr("");
@@ -1182,10 +1221,20 @@ const Cloud = (() => {
       return;
     }
     try {
-      await auth.sendPasswordResetEmail(e);
-      Toast.success("Te enviamos un correo para cambiar la contraseña");
+      await sendResetMail(e);
+      showResetSent(e);
     } catch (err) {
       formErr(authMsg(err.code));
+    }
+  }
+  async function resendReset() {
+    if (!resetEmail) return;
+    try {
+      await sendResetMail(resetEmail);
+      Toast.success("Correo reenviado");
+      startResetCountdown();
+    } catch (err) {
+      Toast.error(authMsg(err.code));
     }
   }
   async function signOut() {
@@ -1827,6 +1876,8 @@ const Cloud = (() => {
     renderModal,
     signInFromForm,
     resetFromForm,
+    resendReset,
+    closeResetSent,
     signOut,
     onLogout,
     continueSession,

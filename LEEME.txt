@@ -1,4 +1,4 @@
-LA PLAZOLETA DEL POLLO - POS  (versión 2.5.0)
+LA PLAZOLETA DEL POLLO - POS  (versión 2.6.0)
 =============================================
 
 CONTENIDO DE ESTA CARPETA
@@ -188,3 +188,22 @@ CAMBIOS 2.5.0 (broaster por piezas y correcciones)
   - Editar una factura con descuento en % recalcula el descuento con los productos nuevos.
   - Las fracciones 1/8, 3/8, 5/8 y 7/8 se escriben con números (antes salían como «%»).
   - No hay reglas de Firebase nuevas: el contador de piezas usa el nodo «cnt» que ya tenías.
+
+CAMBIOS 2.6.0 (iconos, factura nueva, reportes y caja)
+  - Iconos de línea en vez de emojis: productos, categorías y variantes se eligen en una cuadrícula
+    de iconos. Los datos con emoji viejo se muestran con el icono equivalente.
+  - Ícono propio de la app (pestaña del navegador, pantalla de inicio) y tarjeta de vista previa al
+    compartir el enlace (WhatsApp, etc.). WhatsApp guarda en caché las vistas previas: puede tardar
+    en actualizarse o requerir enviar el enlace de nuevo.
+  - Factura rediseñada con el estilo de la página (pantalla y envío). La impresión en la térmica
+    sigue en blanco y negro.
+  - Enviar factura por WhatsApp como IMAGEN: en el celular abre el menú de compartir con la imagen;
+    en el computador descarga la imagen y abre el chat (WhatsApp Web no permite adjuntar solo).
+  - «¿Olvidaste tu contraseña?» muestra un aviso de que se envió el correo, con reenvío a los 60 s.
+  - Gastos: lápiz para corregir (precio, texto, categoría) y papelera para borrar; queda «editado».
+  - Asados: ya NO se pueden vender sin existencias. Avisa y, si hay crudos, abre «Cocinar».
+    Broaster cuenta también los crudos (se fríen solos).
+  - Arqueos: hoy visible y los días anteriores plegados; al cerrar el día solo se conservan 30 días.
+  - Reportes rediseñados: tarjetas de resumen (sin texto cortado en el celular), ventas por hora,
+    top 5 de productos, utilidad, PDF/CSV/Imprimir con el mismo estilo, actividad plegable.
+  - No hay reglas de Firebase nuevas.

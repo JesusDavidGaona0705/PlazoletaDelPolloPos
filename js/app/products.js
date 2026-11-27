@@ -168,7 +168,7 @@ Object.assign(POSApp.prototype, {
     const p = Utils.parseFormattedNumber(
       document.getElementById("variantPrice").value,
     );
-    const e = document.getElementById("variantEmoji").value.trim() || "";
+    const e = document.getElementById("variantEmoji").value.trim() || "ic:utensils";
     if (!n) {
       Toast.error("Nombre");
       return;
@@ -181,7 +181,7 @@ Object.assign(POSApp.prototype, {
     });
     document.getElementById("variantName").value = "";
     document.getElementById("variantPrice").value = "";
-    document.getElementById("variantEmoji").value = "";
+    Utils.renderIconPicker("variantIconPicker", "variantEmoji", "");
     this.renderVariantsPreview();
     Toast.success("Agregada");
   },
@@ -203,7 +203,7 @@ Object.assign(POSApp.prototype, {
     c.innerHTML = this.state.tempVariants
       .map(
         (v) =>
-          `<div class="variant-item"><span style="font-size:1.1rem">${Utils.sanitizeInput(v.emoji || "🍽️")}</span><div class="variant-item-info">${Utils.sanitizeInput(v.name)}</div><div class="variant-item-price">+${Utils.formatCurrency(v.price)}</div><button class="icon-btn danger" onclick="app.removeVariantFromForm('${v.id}')"><i class="fas fa-times"></i></button></div>`,
+          `<div class="variant-item"><span class="variant-ic">${Utils.iconHTML(v.emoji || "ic:utensils")}</span><div class="variant-item-info">${Utils.sanitizeInput(v.name)}</div><div class="variant-item-price">+${Utils.formatCurrency(v.price)}</div><button class="icon-btn danger" onclick="app.removeVariantFromForm('${v.id}')"><i class="fas fa-times"></i></button></div>`,
       )
       .join("");
   },
@@ -224,7 +224,9 @@ Object.assign(POSApp.prototype, {
     const p = Utils.parseFormattedNumber(
       document.getElementById("productPrice").value,
     );
-    const em = document.getElementById("productEmoji").value.trim() || "📦";
+    const em =
+      document.getElementById("productEmoji").value.trim() ||
+      "ic:" + Utils.iconName(this.emojiOf({ category: cat }));
     const fav = document.getElementById("productFavorite").checked;
     const act = document.getElementById("productActive").checked;
     const hv = document.getElementById("productHasVariants").checked;
@@ -291,7 +293,7 @@ Object.assign(POSApp.prototype, {
     document.getElementById("productName").value = p.name;
     document.getElementById("productPrice").value = Utils.formatNumber(p.price);
     document.getElementById("productStock").value = Utils.formatNumber(p.stock);
-    document.getElementById("productEmoji").value = p.emoji;
+    Utils.renderIconPicker("productIconPicker", "productEmoji", this.emojiOf(p));
     document.getElementById("productFavorite").checked = p.favorite || false;
     document.getElementById("productActive").checked = p.active !== false;
     document.getElementById("productHasVariants").checked = p.hasVariants;
@@ -346,7 +348,8 @@ Object.assign(POSApp.prototype, {
     document.getElementById("productStock").value = "";
     document.getElementById("productChickenUnits").value = "1";
     this.onProductCategoryChange();
-    document.getElementById("productEmoji").value = "";
+    Utils.renderIconPicker("productIconPicker", "productEmoji", "");
+    Utils.renderIconPicker("variantIconPicker", "variantEmoji", "");
     document.getElementById("productFavorite").checked = false;
     document.getElementById("productActive").checked = true;
     document.getElementById("productHasVariants").checked = false;
@@ -429,7 +432,7 @@ Object.assign(POSApp.prototype, {
       .map((p) => {
         const picture = p.image
           ? `<img src="${p.image}">`
-          : `<div class="product-manage-emoji">${Utils.sanitizeInput(this.emojiOf(p))}</div>`;
+          : `<div class="product-manage-emoji">${Utils.iconHTML(this.emojiOf(p))}</div>`;
         const info = this.getChickenInfo(p);
         const portion = info
           ? ` • ${this.chickenInfoText(info)}`
@@ -494,7 +497,7 @@ Object.assign(POSApp.prototype, {
             p.image
               ? `<img src="${p.image}"
           style="width:100%;height:65px;object-fit:cover;border-radius:var(--rs);margin-bottom:.4rem">`
-              : `<div style="font-size:1.75rem;margin-bottom:.3rem;text-align:center">${Utils.sanitizeInput(this.emojiOf(p))}</div>`
+              : `<div style="font-size:1.75rem;margin-bottom:.3rem;text-align:center">${Utils.iconHTML(this.emojiOf(p))}</div>`
           }<h4
             style="margin-bottom:.15rem;
             font-size:.8rem;

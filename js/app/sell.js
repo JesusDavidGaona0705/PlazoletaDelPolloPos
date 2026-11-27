@@ -30,7 +30,7 @@ Object.assign(POSApp.prototype, {
     ].join(" ");
     const picture = p.image
       ? `<img src="${p.image}" class="product-image">`
-      : `<div class="product-image-placeholder">${Utils.sanitizeInput(this.emojiOf(p))}</div>`;
+      : `<div class="product-image-placeholder">${Utils.iconHTML(this.emojiOf(p))}</div>`;
     const nv = p.hasVariants && p.variants ? p.variants.length : 0;
     return `
       <div class="${classes}" data-pid="${Utils.sanitizeInput(p.id)}" role="button" tabindex="0"
@@ -89,7 +89,7 @@ Object.assign(POSApp.prototype, {
         return `
         <div class="product-section" data-category="${Utils.sanitizeInput(c.id)}" style="--cat:${this.categoryColor(c)}">
           <div class="product-section-header">
-            <span class="section-emoji">${Utils.sanitizeInput(c.emoji)}</span>
+            <span class="section-emoji">${Utils.iconHTML(c.emoji)}</span>
             <span class="section-title">${Utils.sanitizeInput(c.name)}</span>
             <span class="section-count">${count}</span>
             ${kind === "broaster" ? '<button type="button" class="btn btn-outline btn-sm fry-btn" onclick="app.openFryModal()"><i class="ic ic-flame"></i> Freír</button>' : ""}
@@ -123,13 +123,14 @@ Object.assign(POSApp.prototype, {
     if (!p) return;
     const info = this.getChickenInfo(p);
     if (info) {
-      const avail = this.sourceAvail(info.source);
-      if (avail + 1e-9 < this.sourceNeed(info.source, info.units)) {
-        const msg =
-          info.source === "fried"
-            ? `Solo alcanzan ${Utils.formatNumber(avail)} piezas (fritas y crudos por freír). ¿Vender de todos modos?`
-            : `Solo hay ${Utils.formatChickens(avail)} ${SOURCE_LABEL[info.source]}. ¿Vender de todos modos?`;
-        if (!confirm(msg)) return;
+      const msg = this.stockProblem(
+        info.source,
+        info.units,
+        this.cartSourceUnits(info.source),
+      );
+      if (msg) {
+        this.blockSale({ source: info.source, msg });
+        return;
       }
     }
     if (p.hasVariants && p.variants.length > 0) this.showVariantModal(p);
@@ -143,7 +144,7 @@ Object.assign(POSApp.prototype, {
         <div class="variant-options">${p.variants
           .map((v) => {
             const tp = p.price + v.price;
-            return `<div class="variant-option" onclick="app.selectVariant('${p.id}','${v.id}')"><div class="variant-emoji">${Utils.sanitizeInput(v.emoji || "🍽️")}</div><div class="variant-option-info"><div class="variant-option-name">${Utils.sanitizeInput(v.name)}</div><div class="variant-option-price">${Utils.formatCurrency(tp)}</div></div></div>`;
+            return `<div class="variant-option" onclick="app.selectVariant('${p.id}','${v.id}')"><div class="variant-emoji">${Utils.iconHTML(v.emoji || "ic:utensils")}</div><div class="variant-option-info"><div class="variant-option-name">${Utils.sanitizeInput(v.name)}</div><div class="variant-option-price">${Utils.formatCurrency(tp)}</div></div></div>`;
           })
           .join("")}</div>`;
     this.showModal("variantModal");
@@ -197,6 +198,18 @@ Object.assign(POSApp.prototype, {
   updateCartQuantity(ck, d) {
     const i = this.state.cart.find((x) => x.cartKey === ck);
     if (i) {
+      const info = d > 0 ? this.itemChickenInfo(i) : null;
+      if (info) {
+        const msg = this.stockProblem(
+          info.source,
+          info.units * d,
+          this.cartSourceUnits(info.source),
+        );
+        if (msg) {
+          this.blockSale({ source: info.source, msg });
+          return;
+        }
+      }
       i.quantity += d;
       if (i.quantity <= 0) this.removeFromCart(ck);
       else this.renderCart();
@@ -406,6 +419,14 @@ Object.assign(POSApp.prototype, {
       this.hideModal("checkoutModal");
       Toast.warning("Carrito vacío");
       return;
+    }
+    if (!this.checkoutSource) {
+      const problem = this.cartStockProblem(this.state.cart);
+      if (problem) {
+        this.hideModal("checkoutModal");
+        this.blockSale(problem);
+        return;
+      }
     }
     const cid = document.getElementById("checkoutClient").value;
     const client = this.state.clients.find((c) => c.id === cid);

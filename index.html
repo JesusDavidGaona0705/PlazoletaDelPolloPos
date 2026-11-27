@@ -7,11 +7,27 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#facc15" />
+    <meta name="apple-mobile-web-app-title" content="Plazoleta POS" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="La Plazoleta del Pollo" />
+    <meta property="og:locale" content="es_CO" />
+    <meta property="og:title" content="La Plazoleta del Pollo · Punto de venta" />
+    <meta property="og:description" content="Ventas, mesas, inventario de pollos y caja, sincronizados entre todos los dispositivos." />
+    <meta property="og:url" content="https://plazoleta-del-pollo-pos.vercel.app/" />
+    <meta property="og:image" content="https://plazoleta-del-pollo-pos.vercel.app/icons/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="La Plazoleta del Pollo: punto de venta" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="La Plazoleta del Pollo · Punto de venta" />
+    <meta name="twitter:description" content="Ventas, mesas, inventario de pollos y caja." />
+    <meta name="twitter:image" content="https://plazoleta-del-pollo-pos.vercel.app/icons/og-image.png" />
     <title>La Plazoleta del Pollo · POS</title>
     <meta
       name="description"
       content="Sistema de punto de venta para La Plazoleta del Pollo: ventas, inventario de pollos, caja y reportes, con sincronización entre dispositivos."
     />
+    <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
     <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png" />
     <link rel="shortcut icon" href="icons/favicon-64.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
@@ -61,6 +77,18 @@
             </div>
             <button class="btn btn-primary btn-block" onclick="Cloud.continueSession()">Continuar</button>
             <button class="btn btn-outline btn-block" onclick="Cloud.switchAccount()">Usar otra cuenta</button>
+          </div>
+          <div id="accResetSent" class="acc-reset" style="display: none" role="status">
+            <div class="acc-reset-check"><i class="ic ic-circle-check"></i></div>
+            <h3>Revisa tu correo</h3>
+            <p>
+              Si existe una cuenta con <b id="accResetEmail"></b>, te enviamos un enlace para restablecer la
+              contraseña. Revisa también la carpeta de correo no deseado.
+            </p>
+            <button class="btn btn-outline btn-block" id="accResetResend" type="button" onclick="Cloud.resendReset()" disabled>
+              Reenviar correo
+            </button>
+            <button class="btn btn-primary btn-block" type="button" onclick="Cloud.closeResetSent()">Volver a entrar</button>
           </div>
           <div id="accForm">
           <div class="form-group" style="margin-bottom: 0.5rem">
@@ -710,69 +738,72 @@
       </section>
 
       <section class="section" id="reportsSection">
-        <h2 class="section-title">Reportes</h2>
-        <div class="dashboard-grid mb-2">
+        <div class="page-head">
+          <div>
+            <h2 class="section-title">Reportes</h2>
+            <p id="repDate">Resumen del día</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-outline btn-sm" onclick="app.exportReportPDF()"><i class="fas fa-file-pdf"></i> PDF</button>
+            <button class="btn btn-outline btn-sm" onclick="app.exportReportCSV()"><i class="fas fa-file-csv"></i> CSV</button>
+            <button class="btn btn-outline btn-sm" onclick="app.printReport()"><i class="fas fa-print"></i> Imprimir</button>
+          </div>
+        </div>
+
+        <div class="dashboard-grid rep-stats mb-2">
           <div class="card">
-            <div class="stat-title"><i class="ic ic-banknote"></i> Ventas Hoy</div>
+            <div class="stat-title"><i class="ic ic-banknote"></i> Ventas de hoy</div>
             <div class="card-value" id="repVentasHoy">$ 0</div>
           </div>
           <div class="card">
-            <div class="stat-title"><i class="ic ic-chart-column"></i> Promedio</div>
+            <div class="stat-title"><i class="ic ic-hand-coins"></i> Gastos</div>
+            <div class="card-value" id="repGastos">$ 0</div>
+          </div>
+          <div class="card">
+            <div class="stat-title"><i class="ic ic-trending-up"></i> Utilidad</div>
+            <div class="card-value" id="repUtilidad">$ 0</div>
+          </div>
+          <div class="card">
+            <div class="stat-title"><i class="ic ic-receipt"></i> Venta promedio</div>
             <div class="card-value" id="repPromedio">$ 0</div>
           </div>
           <div class="card">
-            <div class="stat-title"><i class="ic ic-trophy"></i> Top</div>
-            <div class="card-value" id="repTop">-</div>
+            <div class="stat-title"><i class="ic ic-trophy"></i> Más vendido</div>
+            <div class="card-value stat-wrap" id="repTop">-</div>
+            <div class="stat-sub" id="repTopQty"></div>
           </div>
           <div class="card">
-            <div class="stat-title"><i class="ic ic-triangle-alert"></i> Stock Bajo</div>
+            <div class="stat-title"><i class="ic ic-triangle-alert"></i> Stock bajo</div>
             <div class="card-value" id="repStockBajo">0</div>
+            <div class="stat-sub">productos con 3 o menos</div>
           </div>
         </div>
 
-        <div class="chart-container">
-          <h3 style="font-size: 0.9rem; margin-bottom: 0.75rem"><i class="ic ic-clock"></i> Ventas por Hora</h3>
-          <div id="salesByHourChart"></div>
+        <div class="rep-grid">
+          <div class="card">
+            <h3 class="card-h"><i class="ic ic-clock"></i> Ventas por hora</h3>
+            <div id="salesByHourChart"></div>
+          </div>
+          <div class="card">
+            <h3 class="card-h"><i class="ic ic-trophy"></i> Productos más vendidos</h3>
+            <div id="topProductsChart"></div>
+          </div>
         </div>
 
-        <div class="chart-container">
-          <h3 style="font-size: 0.9rem; margin-bottom: 0.75rem"><i class="ic ic-trophy"></i> Top 5 Productos</h3>
-          <div id="topProductsChart"></div>
-        </div>
-
-        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-top: 0.75rem">
-          <button
-            class="btn btn-outline btn-block"
-            onclick="app.exportReportPDF()"
-            style="font-size: 0.75rem"
-          >
-            <i class="fas fa-file-pdf"></i> PDF
-          </button>
-          <button
-            class="btn btn-outline btn-block"
-            onclick="app.exportReportCSV()"
-            style="font-size: 0.75rem"
-          >
-            <i class="fas fa-file-csv"></i> CSV
-          </button>
-          <button class="btn btn-outline btn-block" onclick="app.printReport()" style="font-size: 0.75rem">
-            <i class="fas fa-print"></i> Print
-          </button>
-        </div>
-
-        <div class="chart-container" style="margin-top: 0.75rem">
-          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-search"></i> Arqueos</h3>
+        <div class="card">
+          <h3 class="card-h"><i class="ic ic-search"></i> Arqueos</h3>
           <div id="arqueosHistoryList"></div>
         </div>
 
-        <div class="chart-container" style="margin-top: 0.75rem">
-          <div class="flex-between">
-            <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-notebook-pen"></i> Actividades</h3>
-            <button class="btn btn-sm btn-outline" onclick="app.clearLog()" style="min-height: 32px">
-              <i class="fas fa-trash"></i>
-            </button>
-          </div>
-          <div id="activityLogList" style="max-height: 250px; overflow-y: auto"></div>
+        <div class="card">
+          <details class="fold fold-card" id="activityFold">
+            <summary>Actividad reciente</summary>
+            <div class="flex-between" style="margin: 10px 0 6px">
+              <span class="stat-sub" style="margin: 0">Últimos movimientos de las cajas</span>
+              <button class="btn btn-sm btn-outline" onclick="app.clearLog()"><i class="fas fa-trash"></i> Limpiar</button>
+            </div>
+            <div id="activityLogList" style="max-height: 280px; overflow-y: auto"></div>
+          </details>
         </div>
       </section>
 
@@ -1318,8 +1349,9 @@
           ><input type="text" class="form-input money-input" id="productStock" placeholder="0" />
         </div>
         <div class="form-group">
-          <label class="form-label">Emoji</label
-          ><input type="text" class="form-input" id="productEmoji" placeholder="🍗" maxlength="4" />
+          <label class="form-label">Icono</label>
+          <input type="hidden" id="productEmoji" />
+          <div class="icon-picker" id="productIconPicker"></div>
         </div>
         <div class="form-group">
           <label class="form-label"><input type="checkbox" id="productFavorite" /> <i class="ic ic-star"></i> Favorito</label>
@@ -1358,15 +1390,9 @@
               />
             </div>
             <div class="form-group">
-              <label class="form-label">Emoji</label
-              ><input
-                type="text"
-                class="form-input"
-                id="variantEmoji"
-                placeholder="🍟"
-                maxlength="4"
-                style="min-height: 40px"
-              />
+              <label class="form-label">Icono</label>
+              <input type="hidden" id="variantEmoji" />
+              <div class="icon-picker compact" id="variantIconPicker"></div>
             </div>
             <button class="btn btn-primary btn-block btn-sm" onclick="app.addVariantToForm()">
               <i class="fas fa-plus"></i> Agregar
@@ -1401,8 +1427,9 @@
             placeholder="Ej: Postres" />
         </div>
         <div class="form-group">
-          <label class="form-label">Emoji</label>
-          <input type="text" class="form-input" id="categoryEmoji" maxlength="4" placeholder="🍰" />
+          <label class="form-label">Icono</label>
+          <input type="hidden" id="categoryEmoji" />
+          <div class="icon-picker" id="categoryIconPicker"></div>
         </div>
         <div class="form-group">
           <label class="form-label">Tipo</label>
@@ -1616,6 +1643,33 @@
       </div>
     </div>
 
+    <div class="modal-overlay" id="expenseEditModal" role="dialog" aria-modal="true">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 class="modal-title"><i class="ic ic-pencil"></i> Editar gasto</h3>
+          <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('expenseEditModal')">
+            &times;
+          </button>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="expenseEditAmount">Monto</label>
+          <input type="text" class="form-input money-input" id="expenseEditAmount" placeholder="$ 0" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="expenseEditCategory">Categoría</label>
+          <select class="form-select" id="expenseEditCategory"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="expenseEditDetail">Detalle</label>
+          <input type="text" class="form-input" id="expenseEditDetail" placeholder="Descripción…" />
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="app.hideModal('expenseEditModal')">Cancelar</button>
+          <button class="btn btn-primary" onclick="app.saveExpenseEdit()"><i class="ic ic-save"></i> Guardar cambios</button>
+        </div>
+      </div>
+    </div>
+
     <div class="modal-overlay" id="goalModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
@@ -1713,6 +1767,7 @@
     <script src="js/security.js"></script>
     <script src="js/utils.js"></script>
     <script src="vendor/qr/qrcode.js"></script>
+    <script src="vendor/html-to-image/html-to-image.js"></script>
     <script src="js/receipt-assets.js"></script>
     <script src="js/pwa.js"></script>
     <script src="js/cloud.js"></script>

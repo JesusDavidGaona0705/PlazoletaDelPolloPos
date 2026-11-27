@@ -196,6 +196,51 @@ Object.assign(POSApp.prototype, {
     return `${Utils.formatChickens(info.units)} pollo (${SOURCE_LABEL[info.source]})`;
   },
 
+  /* Pollo de esa fuente que el pedido en curso (carrito) ya tiene reservado. */
+  cartSourceUnits(source) {
+    return (this.state.cart || []).reduce((t, i) => {
+      const info = this.itemChickenInfo(i);
+      return info && info.source === source ? t + info.units * i.quantity : t;
+    }, 0);
+  },
+
+  /* ¿Alcanza para vender `units` más de pollo de esa fuente, sumando lo que ya lleva el pedido?
+     Devuelve el texto del problema o "" si alcanza. Los asados NO se venden sin existencias;
+     en broaster cuentan también los crudos (se fríen solos: 1 crudo = 9 piezas). */
+  stockProblem(source, units, inCartUnits = 0) {
+    const need = this.sourceNeed(source, units + inCartUnits);
+    const have = this.sourceAvail(source);
+    if (have + 1e-9 >= need) return "";
+    const raw = this.state.chickens.raw || 0;
+    if (source === "cooked")
+      return `No hay asados suficientes: hay ${Utils.formatChickens(have)} y el pedido necesita ${Utils.formatChickens(need)}. ${raw > 0 ? "Cocina más crudos para poder vender." : "Tampoco hay crudos para cocinar."}`;
+    if (source === "fried")
+      return `No alcanzan las piezas de broaster: hay ${Utils.formatNumber(have)} (fritas y crudos por freír) y el pedido necesita ${Utils.formatNumber(need)}.`;
+    return `Solo hay ${Utils.formatChickens(have)} ${SOURCE_LABEL[source]} y el pedido necesita ${Utils.formatChickens(need)}.`;
+  },
+
+  /* Revisa todo un pedido (carrito) antes de cobrarlo o mandarlo a una mesa. */
+  cartStockProblem(items) {
+    const units = {};
+    items.forEach((i) => {
+      const info = this.itemChickenInfo(i);
+      if (info) units[info.source] = (units[info.source] || 0) + info.units * i.quantity;
+    });
+    for (const src of Object.keys(units)) {
+      const msg = this.stockProblem(src, units[src], 0);
+      if (msg) return { source: src, msg };
+    }
+    return null;
+  },
+
+  /* Avisa que no se puede vender y, si hay crudos, abre «Cocinar» para pasarlos a asados. */
+  blockSale(problem) {
+    Toast.error(problem.msg);
+    if (problem.source === "cooked" && (this.state.chickens.raw || 0) > 0) {
+      setTimeout(() => this.cookChickens(), 250);
+    }
+  },
+
   /* Compatibilidad: fracción de pollo que consume un producto. */
   getChickenUnits(pid) {
     const p = this.state.products.find((x) => x.id === pid);
@@ -370,7 +415,7 @@ Object.assign(POSApp.prototype, {
         .map((c) =>
           tab(
             c.id,
-            `${Utils.sanitizeInput(c.emoji)} ${Utils.sanitizeInput(c.name)}`,
+            `${Utils.iconHTML(c.emoji)} ${Utils.sanitizeInput(c.name)}`,
           ),
         )
         .join("") +
@@ -391,7 +436,7 @@ Object.assign(POSApp.prototype, {
         .map(
           (c) =>
             `<option value="${Utils.sanitizeInput(c.id)}">
-              ${Utils.sanitizeInput(c.emoji)} ${Utils.sanitizeInput(c.name)}</option>`,
+              ${Utils.sanitizeInput(c.name)}</option>`,
         )
         .join("") + '<option value="__new">Nueva categoría…</option>';
     const first = this.getCategories()[0].id;
@@ -450,7 +495,7 @@ Object.assign(POSApp.prototype, {
         ).length;
         return `
         <div class="category-row">
-          <span class="category-row-emoji">${Utils.sanitizeInput(c.emoji)}</span>
+          <span class="category-row-emoji">${Utils.iconHTML(c.emoji)}</span>
           <div class="category-row-info">
             <div class="category-row-name">${Utils.sanitizeInput(c.name)}</div>
             <div class="category-row-meta">${count} productos • ${kindText[this.categoryKind(c.id)]}</div>
@@ -469,7 +514,7 @@ Object.assign(POSApp.prototype, {
   resetCategoryForm() {
     document.getElementById("editCategoryId").value = "";
     document.getElementById("categoryName").value = "";
-    document.getElementById("categoryEmoji").value = "";
+    Utils.renderIconPicker("categoryIconPicker", "categoryEmoji", "");
     document.getElementById("categoryKind").value = "general";
     document.getElementById("categoryFormTitle").textContent =
       "Nueva categoría";
@@ -480,7 +525,7 @@ Object.assign(POSApp.prototype, {
     const c = this.getCategory(id);
     document.getElementById("editCategoryId").value = c.id;
     document.getElementById("categoryName").value = c.name;
-    document.getElementById("categoryEmoji").value = c.emoji;
+    Utils.renderIconPicker("categoryIconPicker", "categoryEmoji", c.emoji);
     document.getElementById("categoryKind").value = this.categoryKind(c.id);
     document.getElementById("categoryFormTitle").textContent =
       "Editar categoría";
@@ -505,7 +550,7 @@ Object.assign(POSApp.prototype, {
       Toast.error("Ya existe una categoría con ese nombre");
       return;
     }
-    if (!emoji) emoji = kind === "general" ? "📦" : "🍗";
+    if (!emoji) emoji = kind === "general" ? "ic:package-open" : "ic:drumstick";
     this.materializeCategories();
     if (eid) {
       const c = this.state.categories.find((x) => x.id === eid);

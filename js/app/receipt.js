@@ -45,119 +45,126 @@ Object.assign(POSApp.prototype, {
     return Utils.formatCurrency(n);
   },
 
-  buildReceiptHTML(s, mode) {
+  /* Rutas absolutas de la tipografía: la factura se abre en un marco/ventana aparte */
+  receiptFontCSS() {
+    const base = new URL(".", location.href).href;
+    return `@font-face{font-family:"Geist";font-weight:100 900;src:url("${base}vendor/geist/geist-latin-wght-normal.woff2") format("woff2-variations")}
+@font-face{font-family:"Geist Mono";font-weight:100 900;src:url("${base}vendor/geist/geist-mono-latin-wght-normal.woff2") format("woff2-variations")}`;
+  },
+
+  /* Diseño de la factura. mode: "print" (térmica, blanco y negro puro), "screen" (vista previa)
+     o "image" (la que se envía por WhatsApp). Todo el CSS va dentro de .rcpt para poder
+     insertarlo en la página sin chocar con los estilos de la app. */
+  receiptParts(s, mode) {
     const c = this.getReceiptCfg();
     const e = (v) => Utils.sanitizeInput(String(v == null ? "" : v));
-    const screen = mode === "screen";
-    const width = screen
-      ? 340
-      : c.paper === 58
-        ? 48
-        : 72; /* mm útiles en papel */
-    const unit = screen ? "px" : "mm";
+    const print = mode === "print";
+    const image = mode === "image";
     const pending = s.status !== "pagado";
     const client = (this.state.clients || []).find((x) => x.id === s.clientId);
     const dt = new Date(s.timestamp);
     const p2 = (n) => String(n).padStart(2, "0");
-    const when = `${p2(dt.getDate())}/${p2(dt.getMonth() + 1)}/${dt.getFullYear()} ${p2(dt.getHours())}:${p2(dt.getMinutes())}`;
-    const num = s.number ? "No. " + String(s.number).padStart(6, "0") : "";
-    const subtotal = (s.items || []).reduce(
-      (t, i) => t + i.price * i.quantity,
-      0,
-    );
+    const when = `${p2(dt.getDate())}/${p2(dt.getMonth() + 1)}/${dt.getFullYear()} · ${p2(dt.getHours())}:${p2(dt.getMinutes())}`;
+    const num = s.number ? String(s.number).padStart(6, "0") : "";
+    const subtotal = (s.items || []).reduce((t, i) => t + i.price * i.quantity, 0);
+    const money = (n) => this.receiptMoney(n);
+    const line = (a, b, cls) =>
+      `<div class="kv ${cls || ""}"><span>${a}</span><b>${b}</b></div>`;
     const rows = (s.items || [])
       .map(
         (i) => `<div class="it"><div class="nm">${e(i.name)}</div>
-          <div class="ln"><span>${Utils.formatNumber(i.quantity)} × ${this.receiptMoney(i.price)}</span><i></i><b>${this.receiptMoney(i.price * i.quantity)}</b></div></div>`,
+          <div class="ln"><span class="mono">${Utils.formatNumber(i.quantity)} × ${money(i.price)}</span><b class="mono">${money(i.price * i.quantity)}</b></div></div>`,
       )
       .join("");
-    const line = (a, b, cls) =>
-      `<div class="kv ${cls || ""}"><span>${a}</span><b>${b}</b></div>`;
     let pay = "";
+    const metodo = { efectivo: "Efectivo", transferencia: "Transferencia", mixto: "Mixto" }[s.paymentMethod] || "Efectivo";
     if (s.paymentMethod === "mixto") {
-      pay += line("Efectivo", this.receiptMoney(s.mixtoEfectivo || 0));
-      pay += line(
-        "Transferencia",
-        this.receiptMoney(s.mixtoTransferencia || 0),
-      );
+      pay += line("Efectivo", money(s.mixtoEfectivo || 0));
+      pay += line("Transferencia", money(s.mixtoTransferencia || 0));
     } else {
-      pay += line(
-        "Pago",
-        s.paymentMethod === "efectivo" ? "Efectivo" : "Transferencia",
-      );
+      pay += line("Pago", metodo);
       if (s.paymentMethod === "efectivo" && s.cashReceived && !pending) {
-        pay += line("Recibido", this.receiptMoney(s.cashReceived));
-        pay += line("Cambio", this.receiptMoney(s.change || 0));
+        pay += line("Recibido", money(s.cashReceived));
+        pay += line("Cambio", money(s.change || 0));
       }
     }
-    const who = s.by ? line("Atendió", e(s.by)) : "";
     let qr = "";
     if (c.qr && typeof qrcode === "function") {
       try {
         const q = qrcode(0, "M");
         q.addData("https://wa.me/" + String(c.whatsapp).replace(/\D/g, ""));
         q.make();
-        qr = `<div class="qr">${q.createSvgTag({ cellSize: 3, margin: 0, scalable: true })}</div>`;
+        qr = `<div class="qr">${q.createSvgTag({ cellSize: 3, margin: 0, scalable: true })}</div><div class="qrt">Escríbenos por WhatsApp</div>`;
       } catch (err) {
         qr = "";
       }
     }
-    const logo = screen ? RECEIPT_LOGO.color : RECEIPT_LOGO.print;
+    const logo = print ? RECEIPT_LOGO.print : RECEIPT_LOGO.color;
+    const W = print ? (c.paper === 58 ? "48mm" : "72mm") : image ? "380px" : "340px";
+    const pad = print ? (c.paper === 58 ? "1mm 2mm 3mm" : "1mm 3mm 3mm") : "0 20px 20px";
+    const f = print ? 12 : 13.5;
+    const muted = print ? "#000" : "#78716c";
+    const rule = print ? "#000" : "#e8e5e1";
+    const ink = print ? "#000" : "#1c1917";
     const css = `
-      @page{margin:0}
-      *{box-sizing:border-box}
-      html,body{margin:0;padding:0;background:${screen ? "#e9e2d3" : "#fff"}}
-      body{font-family:"Courier New",Courier,monospace;color:#000;font-size:${screen ? 13 : 12}px;
-        line-height:1.25;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-      .rc{width:${width}${unit};margin:0 auto;padding:${screen ? "0 0 14px" : c.paper === 58 ? "1mm 2mm 3mm" : "1mm 3.5mm 3mm"};
-        background:${screen ? "#fbf5e6" : "#fff"}}
-      .hd{text-align:center;padding:${screen ? "14px 12px 10px" : "0 0 2mm"};
-        ${screen ? "background:#d90f1b;" : ""}}
-      .hd img{display:block;width:${screen ? "72%" : "70%"};margin:0 auto}
-      .sl{text-align:center;font-weight:700;font-size:${screen ? 11 : 10.5}px;margin:6px 0 2px;letter-spacing:.02em}
-      .meta{display:flex;justify-content:space-between;white-space:nowrap;font-weight:700;font-size:${screen ? 12 : 11.5}px;margin:4px ${screen ? "12px" : "0"}}
-      .sep{border:0;border-top:2px dashed #000;margin:6px ${screen ? "12px" : "0"}}
-      .bx{margin:0 ${screen ? "12px" : "0"}}
-      .kv{display:flex;justify-content:space-between;gap:6px;margin:2px 0}
-      .it{margin:5px 0}
-      .nm{font-weight:700;font-size:${screen ? 13 : 12.5}px;text-transform:uppercase}
-      .ln{display:flex;align-items:baseline;gap:4px}
-      .ln i{flex:1;border-bottom:2px dotted #000;transform:translateY(-3px);min-width:8px}
-      .tot{display:flex;justify-content:space-between;align-items:center;margin:8px ${screen ? "12px" : "0"} 4px;
-        padding:6px 8px;background:${screen ? "#d90f1b" : "#000"};color:#fff;font-weight:700;font-size:${screen ? 20 : 19}px}
-      .stamp{display:block;width:max-content;margin:8px auto 6px;padding:3px 14px;border:3px solid ${screen ? (pending ? "#d97706" : "#16a34a") : "#000"};
-        color:${screen ? (pending ? "#d97706" : "#16a34a") : "#000"};font-weight:700;font-size:${screen ? 20 : 19}px;
-        letter-spacing:.12em;transform:rotate(-4deg);border-radius:4px}
-      .debt{border:2px solid #000;padding:4px 6px;margin:6px ${screen ? "12px" : "0"};font-weight:700}
-      .ft{text-align:center;margin-top:6px;font-size:${screen ? 11.5 : 11}px}
-      .ft .th{font-weight:700;font-size:${screen ? 14 : 13.5}px;margin:6px 0 2px}
-      .qr{width:${screen ? "110px" : "27mm"};margin:6px auto 2px}
-      .qr svg{width:100%;height:auto;display:block;shape-rendering:crispEdges}
-      .cut{height:4mm}`;
-    return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Factura ${e(num)}</title>
-      <meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body>
-      <div class="rc">
+.rcpt{font-family:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;color:#000;font-size:${f}px;line-height:1.35;
+  width:${W};margin:0 auto;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;
+  ${print || image ? "" : "border-radius:16px;overflow:hidden;box-shadow:0 12px 32px -12px rgba(28,25,23,.28);"}}
+.rcpt *{box-sizing:border-box;margin:0;padding:0}
+.rcpt .mono{font-family:"Geist Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.rcpt .bar{height:${print ? 0 : 6}px;background:#facc15}
+.rcpt .in{padding:${pad}}
+.rcpt .hd{text-align:center;padding:${print ? "0 0 2mm" : "18px 0 12px"}}
+.rcpt .hd img{display:block;width:${print ? "66%" : "58%"};margin:0 auto}
+.rcpt .sl{text-align:center;font-size:${f - 1.5}px;color:${muted};margin-top:4px}
+.rcpt hr{border:0;border-top:1px solid ${rule};margin:${print ? "2mm 0" : "12px 0"}}
+.rcpt hr.dash{border-top-style:dashed}
+.rcpt .meta{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rcpt .meta b{font-weight:650;font-size:${f + 1}px}
+.rcpt .meta span{color:${muted};font-size:${f - 1}px}
+.rcpt .kv{display:flex;justify-content:space-between;gap:10px;margin:3px 0}
+.rcpt .kv span{color:${muted}}
+.rcpt .kv b{font-weight:550;text-align:right;overflow-wrap:anywhere}
+.rcpt .it{padding:5px 0}
+.rcpt .it .nm{font-weight:650;font-size:${f + 0.5}px}
+.rcpt .it .ln{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:1px}
+.rcpt .it .ln span{color:${muted}}
+.rcpt .it .ln b{font-weight:600}
+.rcpt .tot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:${print ? "2.5mm 0 2mm" : "14px 0 10px"};
+  padding:${print ? "7px 9px" : "12px 14px"};background:${ink};color:#fff;border-radius:${print ? 0 : 10}px}
+.rcpt .tot span{font-weight:550;letter-spacing:.08em;font-size:${f - 1}px}
+.rcpt .tot b{font-size:${print ? 21 : 24}px;font-weight:600}
+.rcpt .pill{display:block;width:max-content;margin:${print ? "3mm" : "14px"} auto 0;padding:4px 18px;border-radius:999px;
+  border:2px solid ${print ? "#000" : pending ? "#b45309" : "#15803d"};color:${print ? "#000" : pending ? "#b45309" : "#15803d"};
+  background:${print ? "#fff" : pending ? "#fef3c7" : "#dcfce7"};font-weight:650;letter-spacing:.14em;font-size:${f + 1}px}
+.rcpt .debt{border:1.5px solid ${ink};border-radius:${print ? 0 : 8}px;padding:6px 9px;margin-top:10px;font-weight:600}
+.rcpt .debt .nt{font-weight:400;margin-top:2px;overflow-wrap:anywhere}
+.rcpt .ft{text-align:center;margin-top:${print ? "2mm" : "4px"};font-size:${f - 1}px;color:${muted}}
+.rcpt .ft .th{font-weight:650;font-size:${f + 1}px;color:#000;margin-bottom:3px}
+.rcpt .qr{width:${print ? "26mm" : "104px"};margin:10px auto 3px}
+.rcpt .qr svg{width:100%;height:auto;display:block;shape-rendering:crispEdges}
+.rcpt .qrt{font-size:${f - 2}px}
+.rcpt .cut{height:${print ? "4mm" : "0"}}`;
+    const body = `<div class="rcpt">
+      <div class="bar"></div>
+      <div class="in">
         <div class="hd"><img src="${logo}" alt="${e(c.name)}"></div>
-        <hr class="sep">
-        <div class="meta"><span>${e(num)}</span><span>${e(when)}</span></div>
-        <hr class="sep">
-        <div class="bx">
-          ${s.table ? line("Mesa", e(s.table)) : ""}
-          ${s.table && s.customer === s.table ? "" : line("Cliente", e(s.customer || "Cliente"))}
-          ${client && client.phone ? line("Teléfono", e(client.phone)) : ""}
-          ${who}
-        </div>
-        <hr class="sep">
-        <div class="bx">${rows}</div>
-        <hr class="sep">
-        <div class="bx">
-          ${s.discount ? line("Subtotal", this.receiptMoney(subtotal)) + line("Descuento", "-" + this.receiptMoney(s.discount)) : ""}
-        </div>
-        <div class="tot"><span>TOTAL</span><span>${this.receiptMoney(s.total)}</span></div>
-        <div class="bx">${pay}</div>
-        <div class="stamp">${pending ? "PENDIENTE" : "PAGADO"}</div>
-        ${pending ? `<div class="debt">${line("Saldo pendiente", this.receiptMoney(s.total))}${s.notes ? `<div style="font-weight:400">${e(s.notes)}</div>` : ""}</div>` : ""}
-        <hr class="sep">
+        <hr>
+        <div class="meta"><b>Factura No. ${e(num || "—")}</b><span class="mono">${e(when)}</span></div>
+        <hr class="dash">
+        ${s.table ? line("Mesa", e(s.table)) : ""}
+        ${s.table && s.customer === s.table ? "" : line("Cliente", e(s.customer || "Cliente"))}
+        ${client && client.phone ? line("Teléfono", e(client.phone)) : ""}
+        ${s.by ? line("Atendió", e(s.by)) : ""}
+        <hr>
+        ${rows}
+        <hr class="dash">
+        ${s.discount ? line("Subtotal", money(subtotal)) + line("Descuento", "-" + money(s.discount)) : ""}
+        <div class="tot"><span>TOTAL</span><b class="mono">${money(s.total)}</b></div>
+        ${pay}
+        <div class="pill">${pending ? "PENDIENTE" : "PAGADO"}</div>
+        ${pending ? `<div class="debt">${line("Saldo pendiente", money(s.total))}${s.notes ? `<div class="nt">${e(s.notes)}</div>` : ""}</div>` : ""}
+        <hr>
         <div class="ft">
           <div class="th">${e(c.slogan)}</div>
           <div>${e(c.address)}</div>
@@ -165,8 +172,63 @@ Object.assign(POSApp.prototype, {
           ${qr}
           <div>${e(c.footer)}</div>
         </div>
-        ${screen ? "" : '<div class="cut"></div>'}
-      </div></body></html>`;
+        <div class="cut"></div>
+      </div>
+    </div>`;
+    return { css, body, title: "Factura " + num };
+  },
+
+  buildReceiptHTML(s, mode) {
+    const print = mode !== "screen";
+    const { css, body, title } = this.receiptParts(s, print ? "print" : "screen");
+    return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${Utils.sanitizeInput(title)}</title>
+      <meta name="viewport" content="width=device-width,initial-scale=1"><style>
+      ${this.receiptFontCSS()}
+      @page{margin:0}
+      html,body{margin:0;padding:0;background:${print ? "#fff" : "#f1efec"}}
+      body{${print ? "" : "padding:16px 0 18px;"}}
+      ${css}</style></head><body>${body}</body></html>`;
+  },
+
+  /* Imagen PNG de la factura (para WhatsApp). Se arma en la propia página, fuera de la pantalla. */
+  async receiptImageBlob(s) {
+    if (typeof htmlToImage === "undefined") throw new Error("sin librería de imagen");
+    const { css, body } = this.receiptParts(s, "image");
+    const host = document.createElement("div");
+    host.setAttribute("aria-hidden", "true");
+    host.style.cssText = "position:fixed;left:-10000px;top:0;width:380px;background:#fff;pointer-events:none";
+    host.innerHTML = `<style>${css}</style>${body}`;
+    document.body.appendChild(host);
+    try {
+      const imgs = Array.from(host.querySelectorAll("img"));
+      await Promise.all(imgs.map((i) => (i.complete ? 1 : new Promise((r) => (i.onload = i.onerror = r)))));
+      if (document.fonts && document.fonts.load) {
+        await Promise.all([
+          document.fonts.load('600 14px "Geist"'),
+          document.fonts.load('600 14px "Geist Mono"'),
+        ]).catch(() => {});
+        await document.fonts.ready;
+      }
+      const node = host.querySelector(".rcpt");
+      /* Dos pasadas: Safari a veces deja la primera sin tipografía */
+      await htmlToImage.toBlob(node, { pixelRatio: 2, backgroundColor: "#ffffff" }).catch(() => null);
+      const blob = await htmlToImage.toBlob(node, { pixelRatio: 2, backgroundColor: "#ffffff" });
+      if (!blob) throw new Error("no se pudo crear la imagen");
+      return blob;
+    } finally {
+      host.remove();
+    }
+  },
+
+  /* Deja lista la imagen mientras se ve el aviso/vista previa: al tocar «WhatsApp» sale al instante */
+  prepareReceiptImage(s) {
+    if (!s) return;
+    const key = s.id + ":" + (s.total || 0) + ":" + (s.status || "");
+    if (this._rcImg && this._rcImg.key === key) return this._rcImg.promise;
+    const promise = this.receiptImageBlob(s);
+    promise.catch(() => {});
+    this._rcImg = { key, promise };
+    return promise;
   },
 
   /* Imprime en un marco invisible (no depende de ventanas emergentes). */
@@ -200,11 +262,12 @@ Object.assign(POSApp.prototype, {
       }
     };
     const imgs = Array.from(d.images || []);
-    Promise.all(
-      imgs.map((i) =>
+    Promise.all([
+      ...imgs.map((i) =>
         i.complete ? 1 : new Promise((r) => (i.onload = i.onerror = r)),
       ),
-    ).then(() => setTimeout(go, 200));
+      d.fonts && d.fonts.ready ? d.fonts.ready.catch(() => {}) : 1,
+    ]).then(() => setTimeout(go, 250));
   },
 
   printReceipt(s) {
@@ -245,6 +308,7 @@ Object.assign(POSApp.prototype, {
       dm.classList.add("show-done");
     }
     this.showModal("saleDoneModal");
+    this.prepareReceiptImage(sale);
     setTimeout(() => document.getElementById("saleDonePrintBtn")?.focus(), 80);
   },
 
@@ -264,6 +328,7 @@ Object.assign(POSApp.prototype, {
     document.getElementById("receiptPreviewFrame").srcdoc =
       this.buildReceiptHTML(sale, "screen");
     this.showModal("receiptPreviewModal");
+    this.prepareReceiptImage(sale);
   },
 
   previewPrint() {
@@ -284,7 +349,7 @@ Object.assign(POSApp.prototype, {
       "",
       s.discount ? `Descuento: -${Utils.formatCurrency(s.discount)}` : "",
       `*TOTAL: ${Utils.formatCurrency(s.total)}*`,
-      s.status === "pagado" ? "Estado: PAGADO ✅" : "Estado: PENDIENTE 🕒",
+      s.status === "pagado" ? "Estado: PAGADO" : "Estado: PENDIENTE",
       "",
       c.slogan,
       c.address,
@@ -295,14 +360,50 @@ Object.assign(POSApp.prototype, {
       .join("\n");
   },
 
-  shareReceipt(sale) {
+  /* WhatsApp: la factura se envía como IMAGEN.
+     Celular: menú de compartir del teléfono (eliges WhatsApp o el chat del cliente).
+     Computador: WhatsApp no deja adjuntar desde una página; se descarga la imagen y se abre el chat. */
+  async shareReceipt(sale) {
     const s = sale || this._lastSale || this._previewSale;
     if (!s) return;
     const cl = (this.state.clients || []).find((x) => x.id === s.clientId);
     let ph = cl && cl.phone ? String(cl.phone).replace(/\D/g, "") : "";
     if (ph.length === 10) ph = "57" + ph;
-    const url = `https://wa.me/${ph}?text=${encodeURIComponent(this.receiptText(s))}`;
-    window.open(url, "_blank", "noopener");
+    const num = s.number ? String(s.number).padStart(6, "0") : "";
+    const name = `Factura-${num || "venta"}.png`;
+    const short = `Factura No. ${num} · ${Utils.formatCurrency(s.total)}`;
+    let blob = null;
+    try {
+      Toast.info("Preparando la factura…");
+      blob = await this.prepareReceiptImage(s);
+    } catch (err) {
+      blob = null;
+    }
+    if (!blob) {
+      Toast.warning("No se pudo crear la imagen; se envía como texto");
+      window.open(`https://wa.me/${ph}?text=${encodeURIComponent(this.receiptText(s))}`, "_blank", "noopener");
+      return;
+    }
+    const file = new File([blob], name, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: "Factura", text: short });
+        this.logActivity("Factura compartida" + (num ? " No. " + num : ""));
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return; /* cerró el menú de compartir */
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    Toast.success("Imagen descargada: adjúntala en el chat de WhatsApp");
+    window.open(`https://wa.me/${ph}?text=${encodeURIComponent(short)}`, "_blank", "noopener");
   },
 
   /* ---------- ajustes de factura (solo admin) ---------- */

@@ -1,5 +1,22 @@
 /* Utilidades: formato de números/fechas, avisos (Toast) y campos de dinero. */
 
+/* Iconos de productos y categorías (Lucide + 4 dibujados aquí). Los datos guardan "ic:nombre";
+   los emojis de datos viejos se muestran con el icono equivalente. */
+const ICON_PICKER = [
+  "drumstick", "beef", "ham", "egg", "flame", "fries", "potato", "corn",
+  "soup", "salad", "sandwich", "pizza", "croissant", "popcorn", "wheat", "utensils",
+  "cup-soda", "glass-water", "juice", "milk", "coffee", "beer", "wine", "droplet",
+  "cake-slice", "cookie", "ice-cream-cone", "dessert", "apple", "citrus", "grape", "package-open",
+];
+const EMOJI_ICON = {
+  "🍗": "drumstick", "🥩": "beef", "🥓": "ham", "🥚": "egg", "🔥": "flame", "🍟": "fries",
+  "🥔": "potato", "🌽": "corn", "🍲": "soup", "🥗": "salad", "🥪": "sandwich", "🍕": "pizza",
+  "🥐": "croissant", "🍿": "popcorn", "🌾": "wheat", "🍽": "utensils", "🥤": "cup-soda",
+  "💧": "droplet", "🧃": "juice", "🥛": "milk", "☕": "coffee", "🍺": "beer", "🍷": "wine",
+  "🍰": "cake-slice", "🥧": "cookie", "🍪": "cookie", "🍦": "ice-cream-cone", "🍎": "apple",
+  "🍋": "citrus", "🍇": "grape", "📦": "package-open", "🧑‍🍳": "utensils",
+};
+
 const Utils = {
   formatCurrency(amount) {
     return new Intl.NumberFormat(CONFIG.locale, {
@@ -162,6 +179,39 @@ const Utils = {
       r.onerror = rej;
       r.readAsDataURL(file);
     });
+  },
+
+  /* Nombre del icono para un valor guardado: "ic:nombre", un emoji viejo o nada. */
+  iconName(value) {
+    const v = String(value == null ? "" : value).replace(/\uFE0F/g, "").trim();
+    if (v.startsWith("ic:")) {
+      const n = v.slice(3);
+      return ICON_PICKER.includes(n) ? n : "package-open";
+    }
+    return EMOJI_ICON[v] || "package-open";
+  },
+
+  iconHTML(value) {
+    return `<i class="ic ic-${this.iconName(value)}"></i>`;
+  },
+
+  /* Cuadrícula para elegir icono. Escribe "ic:nombre" en el campo oculto `targetId`. */
+  renderIconPicker(boxId, targetId, current) {
+    const box = document.getElementById(boxId),
+      target = document.getElementById(targetId);
+    if (!box || !target) return;
+    const sel = current ? this.iconName(current) : "";
+    target.value = sel ? "ic:" + sel : "";
+    box.innerHTML = ICON_PICKER.map(
+      (n) =>
+        `<button type="button" class="icon-pick${n === sel ? " active" : ""}" data-icon="${n}" title="${n}" aria-label="Icono ${n}"><i class="ic ic-${n}"></i></button>`,
+    ).join("");
+    box.onclick = (e) => {
+      const b = e.target.closest(".icon-pick");
+      if (!b) return;
+      box.querySelectorAll(".icon-pick").forEach((x) => x.classList.toggle("active", x === b));
+      target.value = "ic:" + b.dataset.icon;
+    };
   },
 
   /* ¿El usuario pidió menos movimiento? */

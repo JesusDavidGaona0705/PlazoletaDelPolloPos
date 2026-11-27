@@ -2348,10 +2348,10 @@ button {
 }
 .receipt-frame {
   width: 100%;
-  height: min(62vh, 560px);
+  height: min(66vh, 620px);
   border: 1px solid var(--bd);
   border-radius: var(--rs);
-  background: #e9e2d3;
+  background: #f1efec;
 }
 .image-upload {
   padding: 16px;
@@ -3423,4 +3423,310 @@ h4 > .ic,
 .product-section-header .section-count {
   min-width: 0;
   text-align: right;
+}
+
+/* Filas con acciones (editar / eliminar) */
+.row-actions {
+  display: flex;
+  gap: 2px;
+  margin-left: 4px;
+  flex: none;
+}
+/* Listas plegables (arqueos anteriores) */
+.fold {
+  margin-top: 8px;
+}
+.fold > summary {
+  cursor: pointer;
+  padding: 10px 12px;
+  border: 1px solid var(--bd);
+  border-radius: var(--rs);
+  background: var(--bg2);
+  font-size: 14px;
+  font-weight: 550;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background: var(--tx3);
+  -webkit-mask: var(--ic-chev) center/contain no-repeat;
+  mask: var(--ic-chev) center/contain no-repeat;
+  transition: transform 0.2s var(--ease-out);
+}
+.fold[open] > summary::after {
+  transform: rotate(180deg);
+}
+.fold-day {
+  margin: 12px 2px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tx3);
+  text-transform: capitalize;
+}
+/* Aviso «correo enviado» (olvidé mi contraseña) */
+.acc-reset {
+  text-align: center;
+}
+.acc-reset h3 {
+  font-size: 18px;
+  font-weight: 650;
+  margin: 6px 0 4px;
+}
+.acc-reset p {
+  font-size: 14px;
+  color: var(--tx2);
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+.acc-reset .btn + .btn {
+  margin-top: 8px;
+}
+.acc-reset-check {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 6px;
+  border-radius: 50%;
+  background: var(--success-soft);
+  color: var(--success);
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+}
+
+/* Reportes */
+.head-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.rep-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 900px) {
+  .rep-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.stat-wrap {
+  white-space: normal;
+  font-family: var(--font);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.stat-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--tx3);
+}
+.rep-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.rep-grid > .card {
+  margin-bottom: 0;
+}
+@media (min-width: 900px) {
+  .rep-grid {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+}
+.card-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 650;
+  margin-bottom: 14px;
+}
+.card-h .ic {
+  color: var(--tx2);
+}
+.hchart {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 190px;
+  overflow-x: auto;
+  padding-top: 4px;
+}
+.hcol {
+  flex: 1 0 28px;
+  min-width: 28px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.hval {
+  font-size: 10px;
+  color: var(--tx3);
+  white-space: nowrap;
+  height: 14px;
+}
+.hcol.peak .hval {
+  color: var(--tx);
+  font-weight: 600;
+}
+.hbar {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  background: var(--bg3);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.hbar i {
+  display: block;
+  width: 100%;
+  background: color-mix(in srgb, var(--accent) 70%, var(--bg3));
+  border-radius: 6px 6px 0 0;
+  transition: height 0.6s var(--ease-out);
+}
+.hcol.peak .hbar i {
+  background: var(--accent);
+}
+.hlab {
+  font-size: 11px;
+  color: var(--tx3);
+}
+.trow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--bd);
+}
+.trow:last-child {
+  border-bottom: 0;
+}
+.trank {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--bg3);
+  color: var(--tx2);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+.trow:first-child .trank {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.tmain {
+  flex: 1;
+  min-width: 0;
+}
+.tname {
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tbar {
+  height: 6px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: var(--bg3);
+  overflow: hidden;
+}
+.tbar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.6s var(--ease-out);
+}
+.tqty {
+  flex: none;
+  font-size: 14px;
+}
+.fold-card > summary {
+  border: 0;
+  padding: 0;
+  background: none;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+/* Selector de iconos */
+.icon-picker {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+}
+.icon-picker.compact {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+.icon-pick {
+  aspect-ratio: 1;
+  min-height: 36px;
+  border: 1px solid var(--bd);
+  border-radius: var(--rs);
+  background: var(--bg2);
+  color: var(--tx2);
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s var(--ease-out);
+}
+.icon-pick:active {
+  transform: scale(0.92);
+}
+@media (hover: hover) {
+  .icon-pick:hover {
+    background: var(--bg3);
+    color: var(--tx);
+  }
+}
+.icon-pick.active {
+  border-color: var(--accent-hover);
+  background: var(--accent-soft);
+  color: var(--tx);
+}
+@media (max-width: 420px) {
+  .icon-picker {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.variant-ic {
+  font-size: 18px;
+  color: var(--tx2);
+}
+.product-manage-emoji .ic,
+.variant-emoji .ic {
+  font-size: 22px;
+  color: var(--tx2);
+}
+.category-row-emoji {
+  font-size: 22px;
+  color: var(--tx2);
+  display: grid;
+  place-items: center;
+  width: 28px;
+}
+.product-image-placeholder .ic {
+  color: color-mix(in srgb, var(--cat, var(--tx3)) 75%, var(--tx));
 }

@@ -3,12 +3,13 @@
    - Librerías, fuentes e íconos: se guardan al primer uso.
    - Página principal: busca la versión nueva en la red y, si no hay internet, usa la guardada.
    - No toca las conexiones a Firebase (base de datos y cuentas). */
-const VERSION='pollo-pos-2.5.0';
+const VERSION='pollo-pos-2.6.0';
 const PRECACHE = [
   './',
   'index.html',
   'manifest.webmanifest',
   'css/styles.css',
+  'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/favicon-64.png',
@@ -20,6 +21,7 @@ const PRECACHE = [
   'js/pwa.js',
   'js/receipt-assets.js',
   'vendor/qr/qrcode.js',
+  'vendor/html-to-image/html-to-image.js',
   'js/cloud.js',
   'js/app/core.js',
   'js/app/categories.js',

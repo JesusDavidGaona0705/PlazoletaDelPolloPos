@@ -161,7 +161,9 @@ Object.assign(POSApp.prototype, {
     const oldStock = this.state.stockHistory.filter(
       (e) => (e.timestamp || 0) < cut,
     );
-    const oldArq = this.state.arqueos.filter((e) => (e.timestamp || 0) < cut);
+    /* Arqueos: en vivo solo los últimos 30 días; los demás quedan en el archivo del cierre */
+    const cutArq = Utils.now() - 30 * 864e5;
+    const oldArq = this.state.arqueos.filter((e) => (e.timestamp || 0) < cutArq);
     const archive = {
       date: Utils.localDate(),
       sales: this.state.sales,
@@ -191,7 +193,7 @@ Object.assign(POSApp.prototype, {
       (e) => (e.timestamp || 0) >= cut,
     );
     this.state.arqueos = this.state.arqueos.filter(
-      (e) => (e.timestamp || 0) >= cut,
+      (e) => (e.timestamp || 0) >= cutArq,
     );
     this.state.chickens = { raw: lr, cooked: lc, fried: lf };
     this.state.usageHistory = [];
@@ -206,6 +208,13 @@ Object.assign(POSApp.prototype, {
     Toast.success("Nuevo día iniciado · fondo de caja en $0");
   },
 
+  /* Categorías de gasto: salen de los botones del formulario para no repetirlas */
+  expenseCategoryList() {
+    return Array.from(
+      document.querySelectorAll("#expenseCategories .category-btn"),
+    ).map((b) => ({ id: b.dataset.category, label: b.textContent.trim() }));
+  },
+
   renderExpenses() {
     const c = document.getElementById("expensesList");
     if (this.state.expenses.length === 0) {
@@ -213,16 +222,89 @@ Object.assign(POSApp.prototype, {
         '<div class="empty-state"><i class="fas fa-receipt"></i><p>Sin gastos</p></div>';
       return;
     }
+    const admin = this.currentRole === "admin";
     c.innerHTML = this.state.expenses
       .slice()
       .reverse()
       .map(
         (e) =>
-          `<div class="sale-item"><div class="sale-info"><div class="sale-id">${e.category.toUpperCase()}</div><div class="sale-details">${Utils.formatDate(e.timestamp)}${e.detail ? ` - ${Utils.sanitizeInput(e.detail)}` : ""}</div></div><div class="sale-amount">${Utils.formatCurrency(e.amount)}</div></div>`,
+          `<div class="sale-item"><div class="sale-info"><div class="sale-id">${Utils.sanitizeInput(String(e.category || "").toUpperCase())}</div><div class="sale-details">${Utils.formatDate(e.timestamp)}${e.detail ? ` - ${Utils.sanitizeInput(e.detail)}` : ""}${e.editedAt ? " · editado" : ""}</div></div><div class="sale-amount">${Utils.formatCurrency(e.amount)}</div>${admin ? `<div class="row-actions"><button class="icon-btn" onclick="app.editExpense('${e.id}')" title="Editar gasto" aria-label="Editar gasto"><i class="fas fa-edit"></i></button><button class="icon-btn danger" onclick="app.deleteExpense('${e.id}')" title="Eliminar gasto" aria-label="Eliminar gasto"><i class="fas fa-trash"></i></button></div>` : ""}</div>`,
       )
       .join("");
   },
 
+  editExpense(id) {
+    if (this.currentRole !== "admin") {
+      Toast.error("Solo el administrador puede editar gastos");
+      return;
+    }
+    const e = this.state.expenses.find((x) => x.id === id);
+    if (!e) return;
+    this._editExpenseId = id;
+    document.getElementById("expenseEditAmount").value = Utils.formatNumber(e.amount);
+    const cats = this.expenseCategoryList();
+    if (!cats.some((c) => c.id === e.category))
+      cats.push({ id: e.category, label: String(e.category) });
+    document.getElementById("expenseEditCategory").innerHTML = cats
+      .map(
+        (c) =>
+          `<option value="${Utils.sanitizeInput(c.id)}">${Utils.sanitizeInput(c.label)}</option>`,
+      )
+      .join("");
+    document.getElementById("expenseEditCategory").value = e.category;
+    document.getElementById("expenseEditDetail").value = e.detail || "";
+    this.showModal("expenseEditModal");
+  },
+
+  saveExpenseEdit() {
+    if (this.currentRole !== "admin") return;
+    const e = this.state.expenses.find((x) => x.id === this._editExpenseId);
+    if (!e) {
+      this.hideModal("expenseEditModal");
+      return;
+    }
+    const a = Utils.parseFormattedNumber(
+      document.getElementById("expenseEditAmount").value,
+    );
+    if (!(a > 0)) {
+      Toast.error("Escribe un monto mayor que 0");
+      return;
+    }
+    const before = `${Utils.formatCurrency(e.amount)} (${e.category})`;
+    e.amount = a;
+    e.category = document.getElementById("expenseEditCategory").value;
+    e.detail = document.getElementById("expenseEditDetail").value.trim();
+    e.editedAt = Utils.now();
+    this.hideModal("expenseEditModal");
+    this.saveState();
+    this.render();
+    this.logActivity(
+      `Gasto editado: ${before} → ${Utils.formatCurrency(a)} (${e.category})`,
+    );
+    Toast.success("Gasto actualizado");
+  },
+
+  deleteExpense(id) {
+    if (this.currentRole !== "admin") {
+      Toast.error("Solo el administrador puede eliminar gastos");
+      return;
+    }
+    const e = this.state.expenses.find((x) => x.id === id);
+    if (!e) return;
+    if (
+      !confirm(
+        `¿Eliminar el gasto de ${Utils.formatCurrency(e.amount)} (${e.category})? Esto no se puede deshacer.`,
+      )
+    )
+      return;
+    this.state.expenses = this.state.expenses.filter((x) => x.id !== id);
+    this.saveState();
+    this.render();
+    this.logActivity(`Gasto eliminado: ${Utils.formatCurrency(e.amount)} (${e.category})`);
+    Toast.success("Gasto eliminado");
+  },
+
+  /* Arqueos: hoy a la vista y los anteriores plegados por día (la lista no crece sin fin). */
   renderArqueos() {
     const c = document.getElementById("arqueosHistoryList");
     if (!this.state.arqueos || this.state.arqueos.length === 0) {
@@ -230,16 +312,33 @@ Object.assign(POSApp.prototype, {
         '<div class="empty-state"><i class="fas fa-search"></i><p>Sin arqueos</p></div>';
       return;
     }
-    c.innerHTML = this.state.arqueos
-      .slice()
-      .reverse()
-      .map(
-        (a) =>
-          `<div class="sale-item">
-            <div class="sale-info">
-            <div class="sale-id">Arqueo</div>
-            <div class="sale-details">${Utils.formatDate(a.timestamp)} - Físico: ${Utils.formatCurrency(a.physical)}</div></div><div class="sale-amount" style="color:${a.difference === 0 ? "var(--success)" : a.difference > 0 ? "var(--info)" : "var(--danger)"}">${a.difference === 0 ? '<i class="ic ic-circle-check"></i>' : a.difference > 0 ? `+${Utils.formatCurrency(a.difference)}` : Utils.formatCurrency(a.difference)}</div></div>`,
-      )
-      .join("");
+    const day = (ts) => new Date(ts || 0).toLocaleDateString("en-CA");
+    const today = day(Utils.now());
+    const row = (a) =>
+      `<div class="sale-item">
+        <div class="sale-info">
+          <div class="sale-id">Arqueo</div>
+          <div class="sale-details">${Utils.formatDate(a.timestamp)} - Físico: ${Utils.formatCurrency(a.physical)} · Esperado: ${Utils.formatCurrency(a.expected || 0)}</div>
+        </div>
+        <div class="sale-amount" style="color:${a.difference === 0 ? "var(--success)" : a.difference > 0 ? "var(--info)" : "var(--danger)"}">${a.difference === 0 ? '<i class="ic ic-circle-check"></i>' : a.difference > 0 ? `+${Utils.formatCurrency(a.difference)}` : Utils.formatCurrency(a.difference)}</div>
+      </div>`;
+    const list = this.state.arqueos.slice().reverse();
+    const hoy = list.filter((a) => day(a.timestamp) === today);
+    const antes = list.filter((a) => day(a.timestamp) !== today);
+    let html = hoy.length
+      ? hoy.map(row).join("")
+      : '<div class="empty-state" style="padding:14px"><p>Hoy no hay arqueos</p></div>';
+    if (antes.length) {
+      const groups = {};
+      antes.forEach((a) => (groups[day(a.timestamp)] = (groups[day(a.timestamp)] || []).concat(a)));
+      const open = this._arqueosOpen ? " open" : "";
+      html += `<details class="fold"${open} ontoggle="app._arqueosOpen = this.open"><summary>Anteriores (${antes.length})</summary>${Object.keys(groups)
+        .map(
+          (d) =>
+            `<div class="fold-day">${Utils.sanitizeInput(new Date(d + "T12:00:00").toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "short" }))}</div>${groups[d].map(row).join("")}`,
+        )
+        .join("")}</details>`;
+    }
+    c.innerHTML = html;
   },
 });

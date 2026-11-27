@@ -217,6 +217,12 @@ Object.assign(POSApp.prototype, {
       this.hideModal("tableSendModal");
       return;
     }
+    const problem = this.cartStockProblem(this.state.cart);
+    if (problem) {
+      this.hideModal("tableSendModal");
+      this.blockSale(problem);
+      return;
+    }
     const order = this.resolveSendTarget();
     if (!order) {
       if (!this._sendTarget) Toast.error("Elige una mesa");
@@ -481,16 +487,11 @@ Object.assign(POSApp.prototype, {
       const p = this.state.products.find((x) => x.id === last.productId);
       const info = p && this.getChickenInfo(p);
       if (info) {
-        const avail = this.sourceAvail(info.source);
-        if (
-          avail + 1e-9 < this.sourceNeed(info.source, info.units) &&
-          !confirm(
-            info.source === "fried"
-              ? `Solo alcanzan ${Utils.formatNumber(avail)} piezas (fritas y crudos por freír). ¿Agregar de todos modos?`
-              : `Solo hay ${Utils.formatChickens(avail)} ${SOURCE_LABEL[info.source]}. ¿Agregar de todos modos?`,
-          )
-        )
+        const msg = this.stockProblem(info.source, info.units, 0);
+        if (msg) {
+          this.blockSale({ source: info.source, msg });
           return;
+        }
       }
       const now = Utils.now();
       const line = {

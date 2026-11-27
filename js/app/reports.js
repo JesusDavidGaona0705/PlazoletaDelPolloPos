@@ -28,63 +28,74 @@ Object.assign(POSApp.prototype, {
     else run();
   },
 
-  exportReportPDF() {
-    const totalVentas = this.state.sales.reduce((t, s) => t + s.total, 0);
-    const totalGastos = this.state.expenses.reduce((t, e) => t + e.amount, 0);
-    const w = window.open("", "_blank", "width=800,height=600");
+  /* Documento para imprimir o guardar como PDF, con el mismo estilo de la app (Geist, tarjetas, líneas finas) */
+  reportDoc(title, subtitle, body) {
+    const base = new URL(".", location.href).href;
+    return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${Utils.sanitizeInput(title)}</title>
+<style>
+@font-face{font-family:"Geist";font-weight:100 900;src:url("${base}vendor/geist/geist-latin-wght-normal.woff2") format("woff2-variations")}
+@font-face{font-family:"Geist Mono";font-weight:100 900;src:url("${base}vendor/geist/geist-mono-latin-wght-normal.woff2") format("woff2-variations")}
+*{box-sizing:border-box}
+body{font-family:"Geist",system-ui,sans-serif;color:#1c1917;margin:0;padding:28px;font-size:13px;line-height:1.45;background:#fff}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:14px;border-bottom:3px solid #facc15;margin-bottom:18px}
+.hd img{height:44px}
+.hd h1{font-size:22px;margin:0;letter-spacing:-.02em}
+.hd p{margin:2px 0 0;color:#78716c;text-transform:capitalize}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 20px}
+.stat{border:1px solid #e8e5e1;border-radius:10px;padding:12px 14px}
+.stat span{display:block;color:#78716c;font-size:12px}
+.stat b{display:block;font-family:"Geist Mono",monospace;font-size:20px;letter-spacing:-.03em;margin-top:2px}
+h2{font-size:15px;margin:22px 0 8px;letter-spacing:-.01em}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#78716c;text-align:left;border-bottom:1.5px solid #1c1917;padding:6px 8px}
+td{padding:7px 8px;border-bottom:1px solid #e8e5e1}
+td.r,th.r{text-align:right;font-family:"Geist Mono",monospace}
+.tot{margin-top:18px;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#1c1917;color:#fff;border-radius:10px;font-size:15px;font-weight:600}
+.tot b{font-family:"Geist Mono",monospace;font-size:20px}
+@media print{body{padding:14mm}.stat,.tot{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+<div class="hd"><div><h1>${Utils.sanitizeInput(title)}</h1><p>${Utils.sanitizeInput(subtitle)}</p></div><img src="${base}icons/logo-plazoleta.png" alt=""></div>
+${body}</body></html>`;
+  },
+
+  openReportWindow(html) {
+    const w = window.open("", "_blank", "width=860,height=700");
     if (!w) {
       Toast.error("Permite las ventanas emergentes para imprimir");
-      return;
+      return false;
     }
-    w.document.write(
-      `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta
-          name="viewport"
-          content="width=device-width,initial-scale=1"><title>Reporte</title><style>body{font-family:Arial,sans-serif;padding:20px}h1{color:#1c1917}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:20px 0}.stat{background:#f3f4f6;padding:15px;border-radius:8px;text-align:center}.stat-value{font-size:24px;font-weight:bold;color:#1c1917}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:8px;text-align:left}th{background:#f59e0b;color:#fff}</style></head><body><h1>🍗 La Plazoleta - Reporte</h1>
-        <p>${new Date().toLocaleDateString("es-CO", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</p><div class="stats"><div class="stat"><div>Ventas</div><div class="stat-value">${Utils.formatCurrency(totalVentas)}</div></div><div class="stat"><div>Transacciones</div><div class="stat-value">${Utils.formatNumber(this.state.sales.length)}</div>
-        </div>
-        <div class="stat">
-        <div>Gastos</div>
-        <div
-            class="stat-value"
-            style="color:#ef4444">${Utils.formatCurrency(totalGastos)}</div></div><div class="stat"><div>Pollos</div><div class="stat-value">${Utils.formatChickens(this.state.totalChickensSold || 0)}</div>
-        </div>
-        <div class="stat">
-        <div>Efectivo</div>
-        <div
-            class="stat-value"
-            style="color:#10b981">${Utils.formatCurrency(this.state.sales.reduce((t, s) => t + this.saleCash(s), 0))}</div>
-        </div>
-        <div class="stat">
-        <div>Transferencia</div>
-        <div
-            class="stat-value"
-            style="color:#3b82f6">${Utils.formatCurrency(this.state.sales.reduce((t, s) => t + this.saleTransfer(s), 0))}</div>
-        </div>
-        </div>
-        <h2>Ventas</h2>
-        <table>
-        <thead>
-        <tr>
-        <th>Hora</th><th>Cliente</th><th>Items</th><th>Método</th><th>Total</th></tr>
-        </thead>
-        <tbody>${this.state.sales.map((s) => `<tr><td>${Utils.formatDate(s.timestamp)}</td><td>${Utils.sanitizeInput(s.customer)}</td><td>${s.items.length}</td><td>${s.paymentMethod}</td><td>${Utils.formatCurrency(s.total)}</td></tr>`).join("")}</tbody>
-        </table>
-        <h2>Gastos</h2>
-        <table>
-        <thead>
-        <tr>
-        <th>Hora</th><th>Categoría</th><th>Detalle</th><th>Monto</th></tr>
-        </thead>
-        <tbody>${this.state.expenses.map((e) => `<tr><td>${Utils.formatDate(e.timestamp)}</td><td>${e.category}</td><td>${Utils.sanitizeInput(e.detail || "")}</td><td>${Utils.formatCurrency(e.amount)}</td></tr>`).join("")}</tbody></table><p style="margin-top:30px;font-weight:bold;font-size:18px">Utilidad: ${Utils.formatCurrency(totalVentas - totalGastos)}</p></body></html>`,
-    );
+    w.document.write(html);
     w.document.close();
     setTimeout(() => {
       try {
         w.focus();
         w.print();
       } catch (e) {}
-    }, 300);
-    this.logActivity("Reporte PDF");
+    }, 700); /* da tiempo a cargar la tipografía y el logo */
+    return true;
+  },
+
+  exportReportPDF() {
+    const S = this.state;
+    const totalVentas = S.sales.reduce((t, s) => t + s.total, 0);
+    const totalGastos = S.expenses.reduce((t, e) => t + e.amount, 0);
+    const efectivo = S.sales.reduce((t, s) => t + this.saleCash(s), 0);
+    const transf = S.sales.reduce((t, s) => t + this.saleTransfer(s), 0);
+    const m = (n) => Utils.formatCurrency(n);
+    const stat = (a, b) => `<div class="stat"><span>${a}</span><b>${b}</b></div>`;
+    const metodo = (p) =>
+      ({ efectivo: "Efectivo", transferencia: "Transferencia", mixto: "Mixto" })[p] || p;
+    const date = new Date().toLocaleDateString("es-CO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+    const body = `<div class="stats">${stat("Ventas", m(totalVentas))}${stat("Transacciones", Utils.formatNumber(S.sales.length))}${stat("Pollos vendidos", Utils.formatChickens(S.totalChickensSold || 0))}${stat("Gastos", m(totalGastos))}${stat("Efectivo", m(efectivo))}${stat("Transferencia", m(transf))}</div>
+<h2>Ventas</h2>
+<table><thead><tr><th>Hora</th><th>Cliente</th><th class="r">Productos</th><th>Método</th><th class="r">Total</th></tr></thead>
+<tbody>${S.sales.map((s) => `<tr><td>${Utils.formatDate(s.timestamp)}</td><td>${Utils.sanitizeInput(s.customer)}</td><td class="r">${s.items.length}</td><td>${metodo(s.paymentMethod)}</td><td class="r">${m(s.total)}</td></tr>`).join("") || '<tr><td colspan="5">Sin ventas</td></tr>'}</tbody></table>
+<h2>Gastos</h2>
+<table><thead><tr><th>Hora</th><th>Categoría</th><th>Detalle</th><th class="r">Monto</th></tr></thead>
+<tbody>${S.expenses.map((e) => `<tr><td>${Utils.formatDate(e.timestamp)}</td><td>${Utils.sanitizeInput(e.category)}</td><td>${Utils.sanitizeInput(e.detail || "")}</td><td class="r">${m(e.amount)}</td></tr>`).join("") || '<tr><td colspan="4">Sin gastos</td></tr>'}</tbody></table>
+<div class="tot"><span>Utilidad del día</span><b>${m(totalVentas - totalGastos)}</b></div>`;
+    if (this.openReportWindow(this.reportDoc("Reporte del día", date, body)))
+      this.logActivity("Reporte PDF");
   },
 
   exportReportCSV() {
@@ -210,54 +221,79 @@ Object.assign(POSApp.prototype, {
   },
 
   renderReports() {
-    const tv = this.state.sales.reduce((t, s) => t + s.total, 0);
-    const avg = this.state.sales.length > 0 ? tv / this.state.sales.length : 0;
+    const S = this.state;
+    const tv = S.sales.reduce((t, s) => t + s.total, 0);
+    const te = S.expenses.reduce((t, e) => t + e.amount, 0);
+    const avg = S.sales.length > 0 ? tv / S.sales.length : 0;
+    const set = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v;
+    };
+    const m = (n) => Utils.formatCurrency(n);
+    set("repDate", new Date().toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" }));
+    set("repVentasHoy", m(tv));
+    set("repGastos", m(te));
+    set("repUtilidad", m(tv - te));
+    set("repPromedio", m(avg));
+    const ut = document.getElementById("repUtilidad");
+    if (ut) ut.style.color = tv - te < 0 ? "var(--danger)" : "";
+
+    /* Unidades vendidas por producto (sin separar variantes) */
     const prodCount = {};
-    this.state.sales.forEach((s) =>
+    S.sales.forEach((s) =>
       s.items.forEach((i) => {
-        prodCount[i.name] = (prodCount[i.name] || 0) + i.quantity;
+        const key = String(i.name).split(" - ")[0];
+        prodCount[key] = (prodCount[key] || 0) + i.quantity;
       }),
     );
-    const top = Object.entries(prodCount).sort((a, b) => b[1] - a[1])[0];
-    document.getElementById("repVentasHoy").textContent =
-      Utils.formatCurrency(tv);
-    document.getElementById("repPromedio").textContent =
-      Utils.formatCurrency(avg);
-    document.getElementById("repTop").textContent = top
-      ? `${top[0].substring(0, 10)} (${Utils.formatNumber(top[1])})`
-      : "-";
-    const lowStock = this.state.products.filter(
-      (p) => p.category !== "pollo" && p.active !== false && p.stock <= 3,
-    ).length;
-    document.getElementById("repStockBajo").textContent =
-      Utils.formatNumber(lowStock);
-    const hourData = {};
-    for (let i = 0; i < 24; i++) hourData[i] = 0;
-    this.state.sales.forEach((s) => {
+    const ranking = Object.entries(prodCount).sort((a, b) => b[1] - a[1]);
+    set("repTop", ranking[0] ? ranking[0][0] : "Sin ventas");
+    set("repTopQty", ranking[0] ? `${Utils.formatNumber(ranking[0][1])} vendidos` : "");
+    set(
+      "repStockBajo",
+      Utils.formatNumber(
+        S.products.filter(
+          (p) => !this.isChickenProduct(p) && p.active !== false && p.stock <= 3,
+        ).length,
+      ),
+    );
+
+    /* Ventas por hora: columnas desde la primera hasta la última hora con ventas */
+    const hours = {};
+    S.sales.forEach((s) => {
       const h = new Date(s.timestamp).getHours();
-      hourData[h] = (hourData[h] || 0) + s.total;
+      hours[h] = (hours[h] || 0) + s.total;
     });
-    const maxHour = Math.max(...Object.values(hourData), 1);
-    document.getElementById("salesByHourChart").innerHTML =
-      Object.entries(hourData)
-        .filter(([h, v]) => v > 0)
-        .map(
-          ([h, v]) =>
-            `<div class="chart-bar"><div class="chart-bar-label">${h}:00</div><div class="chart-bar-track"><div class="chart-bar-fill" style="width:${(v / maxHour) * 100}%">${Utils.formatCurrency(v)}</div></div></div>`,
-        )
-        .join("") || '<div class="empty-state"><p>Sin datos</p></div>';
-    const top5 = Object.entries(prodCount)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5);
-    const maxTop = top5.length > 0 ? top5[0][1] : 1;
-    document.getElementById("topProductsChart").innerHTML =
-      top5.length === 0
-        ? '<div class="empty-state"><i class="fas fa-chart-bar"></i><p>Sin datos</p></div>'
-        : top5
-            .map(
-              ([n, v]) =>
-                `<div class="chart-bar"><div class="chart-bar-label" style="width:100px">${Utils.sanitizeInput(n.substring(0, 12))}</div><div class="chart-bar-track"><div class="chart-bar-fill" style="width:${(v / maxTop) * 100}%">${Utils.formatNumber(v)}</div></div></div>`,
-            )
-            .join("");
+    const hs = Object.keys(hours).map(Number);
+    const chart = document.getElementById("salesByHourChart");
+    if (!hs.length) {
+      chart.innerHTML =
+        '<div class="empty-state"><i class="fas fa-chart-bar"></i><p>Sin ventas todavía</p></div>';
+    } else {
+      const from = Math.min(...hs),
+        to = Math.max(...hs);
+      const max = Math.max(...Object.values(hours));
+      const peak = Number(Object.keys(hours).find((h) => hours[h] === max));
+      let cols = "";
+      for (let h = from; h <= to; h++) {
+        const v = hours[h] || 0;
+        const pct = max ? Math.max(v ? 4 : 0, (v / max) * 100) : 0;
+        const label = (h % 12 || 12) + (h < 12 ? "a" : "p");
+        cols += `<div class="hcol${h === peak ? " peak" : ""}" title="${h}:00 · ${m(v)}"><div class="hval num">${v ? Utils.formatCurrency(v).replace("$ ", "") : ""}</div><div class="hbar"><i style="height:${pct}%"></i></div><div class="hlab">${label}</div></div>`;
+      }
+      chart.innerHTML = `<div class="hchart">${cols}</div><div class="stat-sub" style="margin-top:8px">Hora más fuerte: <b>${(peak % 12 || 12) + (peak < 12 ? " a. m." : " p. m.")}</b> · ${m(max)}</div>`;
+    }
+
+    /* Top 5 con barras */
+    const top5 = ranking.slice(0, 5);
+    const maxTop = top5.length ? top5[0][1] : 1;
+    document.getElementById("topProductsChart").innerHTML = top5.length
+      ? top5
+          .map(
+            ([n, v], i) =>
+              `<div class="trow"><span class="trank">${i + 1}</span><div class="tmain"><div class="tname" title="${Utils.sanitizeInput(n)}">${Utils.sanitizeInput(n)}</div><div class="tbar"><i style="width:${(v / maxTop) * 100}%"></i></div></div><b class="tqty num">${Utils.formatNumber(v)}</b></div>`,
+          )
+          .join("")
+      : '<div class="empty-state"><i class="fas fa-chart-bar"></i><p>Sin ventas todavía</p></div>';
   },
 });

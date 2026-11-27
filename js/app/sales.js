@@ -140,7 +140,7 @@ Object.assign(POSApp.prototype, {
               background:var(--bg3);
               border-radius:var(--rs);
               margin-bottom:.3rem">
-            <span style="font-size:1.1rem">${Utils.sanitizeInput(i.emoji || "📦")}</span><div
+            <span style="font-size:1.1rem;color:var(--tx2)">${Utils.iconHTML(i.emoji)}</span><div
                 style="flex:1;min-width:0;font-size:.75rem">
             <strong
                 style="display:block;
@@ -206,7 +206,7 @@ Object.assign(POSApp.prototype, {
         class="modal-close"
         aria-label="Cerrar"
         onclick="document.getElementById('editVariantModal').remove()">&times;</button></div>
-      <div class="variant-options">${p.variants.map((v) => `<div class="variant-option" onclick="app.addVariantToEditSale('${p.id}','${v.id}')"><div class="variant-emoji">${Utils.sanitizeInput(v.emoji || "🍽️")}</div><div class="variant-option-info"><div class="variant-option-name">${Utils.sanitizeInput(v.name)}</div><div class="variant-option-price">${Utils.formatCurrency(p.price + v.price)}</div></div></div>`).join("")}</div></div>`;
+      <div class="variant-options">${p.variants.map((v) => `<div class="variant-option" onclick="app.addVariantToEditSale('${p.id}','${v.id}')"><div class="variant-emoji">${Utils.iconHTML(v.emoji || "ic:utensils")}</div><div class="variant-option-info"><div class="variant-option-name">${Utils.sanitizeInput(v.name)}</div><div class="variant-option-price">${Utils.formatCurrency(p.price + v.price)}</div></div></div>`).join("")}</div></div>`;
     document.body.appendChild(c);
     setTimeout(() => c.classList.add("active"), 10);
     c.addEventListener("click", (e) => {
@@ -370,7 +370,7 @@ Object.assign(POSApp.prototype, {
         padding:.3rem 0;
         border-bottom:1px solid var(--bd);
         font-size:.8rem">
-      <span>${Utils.sanitizeInput(i.emoji || "")} ${Utils.sanitizeInput(i.name)} × ${Utils.formatNumber(i.quantity)}</span><span style="font-weight:600">${Utils.formatCurrency(i.price * i.quantity)}</span></div>`,
+      <span>${Utils.sanitizeInput(i.name)} × ${Utils.formatNumber(i.quantity)}</span><span style="font-weight:600">${Utils.formatCurrency(i.price * i.quantity)}</span></div>`,
             )
             .join("")}</div>${
             s.discount
@@ -458,30 +458,19 @@ Object.assign(POSApp.prototype, {
 
   printAllSales() {
     const all = [...this.state.sales].reverse();
-    const w = window.open("", "_blank", "width=600,height=800");
-    if (!w) {
-      Toast.error("Permite las ventanas emergentes para imprimir");
-      return;
-    }
-    w.document.write(
-      `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta
-          name="viewport"
-          content="width=device-width,initial-scale=1"><title>Reporte</title><style>body{font-family:Arial,sans-serif;padding:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;padding:8px;text-align:left}th{background:#1c1917;color:#fff}h1{color:#1c1917}</style></head><body><h1>La Plazoleta del Pollo - Ventas</h1>
-        <p>${new Date().toLocaleString("es-CO")}</p>
-        <table>
-        <thead>
-        <tr>
-        <th>Hora</th><th>Cliente</th><th>Items</th><th>Método</th><th>Total</th></tr>
-        </thead>
-        <tbody>${all.map((s) => `<tr><td>${Utils.formatDate(s.timestamp)}</td><td>${Utils.sanitizeInput(s.customer)}</td><td>${s.items.length}</td><td>${s.paymentMethod}</td><td>${Utils.formatCurrency(s.total)}</td></tr>`).join("")}</tbody></table><p style="margin-top:20px;font-weight:bold">Total: ${Utils.formatCurrency(all.reduce((t, s) => t + s.total, 0))}</p></body></html>`,
+    const m = (n) => Utils.formatCurrency(n);
+    const metodo = (p) =>
+      ({ efectivo: "Efectivo", transferencia: "Transferencia", mixto: "Mixto" })[p] || p;
+    const body = `<table><thead><tr><th>Hora</th><th>Cliente</th><th class="r">Productos</th><th>Método</th><th class="r">Total</th></tr></thead>
+<tbody>${all.map((s) => `<tr><td>${Utils.formatDate(s.timestamp)}</td><td>${Utils.sanitizeInput(s.customer)}</td><td class="r">${s.items.length}</td><td>${metodo(s.paymentMethod)}</td><td class="r">${m(s.total)}</td></tr>`).join("") || '<tr><td colspan="5">Sin ventas</td></tr>'}</tbody></table>
+<div class="tot"><span>Total</span><b>${m(all.reduce((t, s) => t + s.total, 0))}</b></div>`;
+    this.openReportWindow(
+      this.reportDoc(
+        "Ventas",
+        new Date().toLocaleString("es-CO"),
+        body,
+      ),
     );
-    w.document.close();
-    setTimeout(() => {
-      try {
-        w.focus();
-        w.print();
-      } catch (e) {}
-    }, 300);
   },
 
   exportSalesCSV() {
