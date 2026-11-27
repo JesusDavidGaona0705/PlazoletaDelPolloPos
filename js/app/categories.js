@@ -2,16 +2,22 @@
 
    Cada categoría tiene un "tipo" que decide de dónde se descuenta el inventario:
      asado    → cada venta resta pollo de los ASADOS
-     broaster → cada venta resta pollo de los CRUDOS (se fríe al momento de vender)
+     broaster → se vende por PIEZAS fritas: un pollo crudo se fríe y rinde 9 piezas.
+                Si al vender no hay piezas fritas, la app fríe un crudo sola.
      general  → producto normal con inventario en unidades
 
    Cada producto de pollo guarda cuánto pollo consume en "chickenUnits":
-     1 = entero · 0.5 = 1/2 · 0.25 = 1/4 · 0.125 = 1/8 (una porción) */
+     1 = entero · 0.5 = 1/2 · 0.25 = 1/4 · 0.125 = 1/8 (una porción)
+   En broaster eso se traduce en piezas: entero 8 · 1/2 4 · 1/4 2 · porción 1
+   (la novena pieza de cada pollo queda suelta y se vende como porción). */
 
 const CATEGORY_KINDS = {
   general: { label: "Producto normal (se cuenta en unidades)", source: null },
   asado: { label: "Pollo asado (resta de los asados)", source: "cooked" },
-  broaster: { label: "Pollo broaster (resta de los crudos)", source: "raw" },
+  broaster: {
+    label: "Pollo broaster (se fríe de los crudos y se vende por piezas)",
+    source: "fried",
+  },
 };
 
 const CATEGORY_COLORS = [
@@ -25,7 +31,11 @@ const CATEGORY_COLORS = [
   "#f97316",
 ];
 
-const SOURCE_LABEL = { raw: "crudos", cooked: "asados" };
+const SOURCE_LABEL = { raw: "crudos", cooked: "asados", fried: "piezas fritas" };
+
+/* Un pollo broaster se corta en 9 piezas; un "pollo entero" vendido lleva 8 */
+const PIECES_PER_CHICKEN = 9;
+const PIECES_PER_UNIT = 8;
 
 Object.assign(POSApp.prototype, {
   /* ---------- categorías ---------- */
@@ -158,6 +168,34 @@ Object.assign(POSApp.prototype, {
       : { chickenUnits: 0, chickenSource: null };
   },
 
+  /* Piezas fritas que gasta una fracción de pollo: 1 → 8, 1/2 → 4, 1/4 → 2, 1/8 → 1 */
+  friedPieces(units) {
+    return Math.max(1, Math.round((Number(units) || 0) * PIECES_PER_UNIT));
+  },
+
+  /* Cuánto gasta "units" de pollo de esa fuente (piezas si es broaster, pollos en las demás). */
+  sourceNeed(source, units) {
+    return source === "fried" ? this.friedPieces(units) : units;
+  },
+
+  /* Lo que hay para vender en esa fuente. En broaster cuentan también los crudos: si no
+     alcanzan las piezas fritas, la app fríe un crudo (9 piezas) al vender. */
+  sourceAvail(source) {
+    const ch = this.state.chickens;
+    if (source === "fried")
+      return (ch.fried || 0) + Math.max(0, ch.raw || 0) * PIECES_PER_CHICKEN;
+    return ch[source] || 0;
+  },
+
+  /* Texto corto de cuánto pollo consume un producto: "1/2 pollo (asados)" o "4 piezas (fritas)". */
+  chickenInfoText(info) {
+    if (info.source === "fried") {
+      const n = this.friedPieces(info.units);
+      return `${n} ${n === 1 ? "pieza" : "piezas"} (fritas)`;
+    }
+    return `${Utils.formatChickens(info.units)} pollo (${SOURCE_LABEL[info.source]})`;
+  },
+
   /* Compatibilidad: fracción de pollo que consume un producto. */
   getChickenUnits(pid) {
     const p = this.state.products.find((x) => x.id === pid);
@@ -167,7 +205,10 @@ Object.assign(POSApp.prototype, {
 
   /* Pollo que consumió un renglón de factura (también facturas antiguas). */
   itemChickenInfo(item) {
-    if (item.chickenSource && item.chickenUnits > 0) {
+    if (
+      ["raw", "cooked", "fried"].includes(item.chickenSource) &&
+      item.chickenUnits > 0
+    ) {
       return { source: item.chickenSource, units: item.chickenUnits };
     }
     if (item.chickenUnits > 0)
@@ -178,11 +219,13 @@ Object.assign(POSApp.prototype, {
   /* Descuenta (dir = -1) o devuelve (dir = +1) al inventario lo que llevan estos renglones.
      Devuelve cuántos pollos crudos/asados se movieron. */
   applySaleInventory(items, dir) {
-    const used = { raw: 0, cooked: 0 };
+    const used = { raw: 0, cooked: 0, fried: 0 }; /* fried va en PIEZAS */
+    let sold = 0; /* pollos vendidos (enteros y fracciones) */
     items.forEach((i) => {
       const info = this.itemChickenInfo(i);
       if (info) {
-        used[info.source] += info.units * i.quantity;
+        used[info.source] += this.sourceNeed(info.source, info.units) * i.quantity;
+        sold += info.units * i.quantity;
         return;
       }
       const p = this.state.products.find((x) => x.id === i.productId);
@@ -193,14 +236,28 @@ Object.assign(POSApp.prototype, {
       }
     });
     const ch = this.state.chickens;
+    if (ch.fried == null) ch.fried = 0;
+    /* Broaster: si no alcanzan las piezas fritas, se fríen los pollos crudos necesarios
+       (1 crudo → 9 piezas). Así el pollo frito que sobra nunca "desaparece" de las cuentas. */
+    if (dir < 0 && used.fried > ch.fried + 1e-9) {
+      const n = Math.ceil((used.fried - ch.fried - 1e-9) / PIECES_PER_CHICKEN);
+      ch.raw = (ch.raw || 0) - n;
+      ch.fried += n * PIECES_PER_CHICKEN;
+      this.logActivity(
+        `Se frió automáticamente ${n} pollo${n === 1 ? "" : "s"} broaster (${n * PIECES_PER_CHICKEN} piezas)`,
+      );
+      Toast.info(
+        `Se frió ${n} pollo${n === 1 ? "" : "s"} crudo${n === 1 ? "" : "s"} para esta venta (+${n * PIECES_PER_CHICKEN} piezas)`,
+      );
+    }
     /* Sin recortar a 0: si se vendió sin pollos contados, queda en negativo (y al borrar la
        factura vuelve exactamente al valor anterior). */
     ch.raw = (ch.raw || 0) + dir * used.raw;
     ch.cooked = (ch.cooked || 0) + dir * used.cooked;
-    const total = used.raw + used.cooked;
+    ch.fried = ch.fried + dir * used.fried;
     this.state.totalChickensSold = Math.max(
       0,
-      (this.state.totalChickensSold || 0) - dir * total,
+      (this.state.totalChickensSold || 0) - dir * sold,
     );
     return used;
   },
@@ -262,6 +319,8 @@ Object.assign(POSApp.prototype, {
     let changed = false;
     if (!S.migrations) S.migrations = {};
     if (!S.categories) S.categories = [];
+    if (!S.chickens) S.chickens = { raw: 0, cooked: 0, fried: 0 };
+    if (S.chickens.fried == null) S.chickens.fried = 0;
 
     /* Las ventas ya no guardan la foto del producto en cada renglón (llenaba el almacenamiento) */
     const strip = (i) => {
@@ -362,7 +421,7 @@ Object.assign(POSApp.prototype, {
       : "";
     document.getElementById("productChickenHint").textContent =
       kind === "broaster"
-        ? "Cada venta resta esta cantidad de los pollos CRUDOS (se fríen al momento)."
+        ? "Se vende por piezas fritas: entero 8, 1/2 4, 1/4 2, porción 1. Si no hay piezas, la app fríe un pollo crudo (9 piezas)."
         : "Cada venta resta esta cantidad de los pollos ASADOS.";
   },
 

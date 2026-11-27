@@ -32,6 +32,9 @@ Object.assign(POSApp.prototype, {
 
   setAccountsMode(on) {
     this.accountsOn = !!on;
+    /* Ya se sabe si este equipo usa cuentas: se quita el aviso «Comprobando…» */
+    const lc = document.getElementById("loginCard");
+    if (lc) delete lc.dataset.state;
     const rb = document.querySelectorAll(".login-role-btn"),
       ps = document.getElementById("loginPasswordSection"),
       al = document.getElementById("accountLogin"),
@@ -60,6 +63,8 @@ Object.assign(POSApp.prototype, {
     if (!box || !form) return;
     if (email) {
       document.getElementById("accSessionEmail").textContent = email;
+      const av = document.getElementById("accSessionAvatar");
+      if (av) av.textContent = String(email).charAt(0).toUpperCase() || "?";
       box.style.display = "block";
       form.style.display = "none";
     } else {
@@ -119,8 +124,14 @@ Object.assign(POSApp.prototype, {
     Toast.error(m);
   },
 
-  loginFromCloud(role, email) {
+  /* Nombre de la persona (el que sale en las facturas); si no tiene, sale su rol */
+  setAccountName(n) {
+    this.accountName = String(n || "").trim();
+  },
+
+  loginFromCloud(role, email, name) {
     this.accountEmail = email;
+    this.setAccountName(name);
     const hidden = document
       .getElementById("loginScreen")
       .classList.contains("hidden");
@@ -295,16 +306,11 @@ Object.assign(POSApp.prototype, {
       Toast.error("Solo admin");
       return;
     }
-    this.state.passwordCallback = () => {
-      this.showModal("cashFundModal");
-      document.getElementById("cashFundInput").value = Utils.formatNumber(
-        this.state.cashFund || 0,
-      );
-    };
-    document.getElementById("adminPassword").value = "";
-    document.getElementById("passwordError").style.display = "none";
-    document.getElementById("passwordModalDesc").textContent = "PIN fondo caja";
-    this.showModal("passwordModal");
+    /* Ya entraste como administrador: no hace falta volver a escribir la contraseña */
+    this.showModal("cashFundModal");
+    document.getElementById("cashFundInput").value = Utils.formatNumber(
+      this.state.cashFund || 0,
+    );
   },
 
   async verifyPassword() {

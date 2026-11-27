@@ -1136,7 +1136,7 @@ button {
 }
 .chicken-inventory-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin: 10px 0 12px;
 }
@@ -3320,4 +3320,107 @@ h4 > .ic,
     font-size: 11px;
     color: var(--tx3);
   }
+}
+
+/* Piezas de broaster fritas */
+.chicken-card.fried .chicken-emoji {
+  color: #b45309;
+}
+.fry-btn {
+  margin-left: 8px;
+}
+.product-section-header .fry-btn {
+  flex: none;
+}
+
+/* Entrada con cuentas */
+.login-checking {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 26px 0 16px;
+  color: var(--tx3);
+  font-size: 14px;
+}
+.login-card[data-state="checking"] .login-role-btn,
+.login-card[data-state="checking"] #accToggle,
+.login-card[data-state="checking"] #accountLogin,
+.login-card[data-state="checking"] .login-subtitle {
+  display: none !important;
+}
+.login-card[data-state="checking"] .login-checking {
+  display: flex;
+}
+.acc-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r);
+  background: var(--bg3);
+  text-align: left;
+}
+.acc-avatar {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  font-weight: 650;
+}
+.acc-profile-info {
+  flex: 1;
+  min-width: 0;
+}
+.acc-profile .acc-session-label {
+  margin: 0 0 2px;
+  text-align: left;
+  font-size: 12px;
+}
+.acc-profile-mail {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acc-session .btn + .btn {
+  margin-top: 8px;
+}
+.sync-staff {
+  flex-wrap: wrap;
+}
+.sync-staff small {
+  color: var(--tx3);
+  display: block;
+  overflow-wrap: anywhere;
+}
+.login-card,
+#accountLogin,
+.acc-session,
+.acc-profile {
+  min-width: 0;
+  max-width: 100%;
+}
+.login-card {
+  max-width: 400px;
+}
+.product-section-header {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.product-section-header .section-title {
+  flex: none;
+}
+.product-section-header .section-count {
+  min-width: 0;
+  text-align: right;
 }

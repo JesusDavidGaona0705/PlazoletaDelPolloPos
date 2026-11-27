@@ -5,7 +5,7 @@ class POSApp {
   constructor() {
     this.state = {
       cart: [],
-      chickens: { raw: 0, cooked: 0 },
+      chickens: { raw: 0, cooked: 0, fried: 0 },
       cashFund: 0,
       sales: [],
       expenses: [],
@@ -142,17 +142,27 @@ class POSApp {
   }
 
   showModal(id) {
-    document.getElementById(id).classList.add("active");
+    const el = document.getElementById(id);
+    /* La ventana que se abre queda por encima de las que ya estaban abiertas */
+    this._zTop = Math.max(1000, this._zTop || 1000) + 1;
+    el.style.zIndex = this._zTop;
+    el.classList.add("active");
     document.body.classList.add("modal-open");
     setTimeout(() => setupMoneyInputs(), 50);
   }
 
   hideModal(id) {
-    document.getElementById(id).classList.remove("active");
+    const el = document.getElementById(id);
+    el.classList.remove("active");
+    setTimeout(() => {
+      if (!el.classList.contains("active")) el.style.zIndex = "";
+    }, 450);
     /* Si se cierra el cobro de una mesa sin cobrar, vuelve el carrito que se estaba armando */
     if (id === "checkoutModal" && this.checkoutSource) this.restoreHeldCart();
-    if (!document.querySelector(".modal-overlay.active"))
+    if (!document.querySelector(".modal-overlay.active")) {
       document.body.classList.remove("modal-open");
+      this._zTop = 1000;
+    }
   }
 
   loadTheme() {
@@ -320,7 +330,7 @@ class POSApp {
           s === "usage" ? "block" : "none";
       }),
     );
-    ["chickensRaw", "chickensCooked"].forEach((id) => {
+    ["chickensRaw", "chickensCooked", "chickensFried"].forEach((id) => {
       document
         .getElementById(id)
         .addEventListener("input", () => this.updateChickenTotalPreview());

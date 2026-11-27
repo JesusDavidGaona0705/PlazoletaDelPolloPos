@@ -481,11 +481,13 @@ Object.assign(POSApp.prototype, {
       const p = this.state.products.find((x) => x.id === last.productId);
       const info = p && this.getChickenInfo(p);
       if (info) {
-        const avail = this.state.chickens[info.source] || 0;
+        const avail = this.sourceAvail(info.source);
         if (
-          avail + 1e-9 < info.units &&
+          avail + 1e-9 < this.sourceNeed(info.source, info.units) &&
           !confirm(
-            `Solo hay ${Utils.formatChickens(avail)} ${SOURCE_LABEL[info.source]}. ¿Agregar de todos modos?`,
+            info.source === "fried"
+              ? `Solo alcanzan ${Utils.formatNumber(avail)} piezas (fritas y crudos por freír). ¿Agregar de todos modos?`
+              : `Solo hay ${Utils.formatChickens(avail)} ${SOURCE_LABEL[info.source]}. ¿Agregar de todos modos?`,
           )
         )
           return;

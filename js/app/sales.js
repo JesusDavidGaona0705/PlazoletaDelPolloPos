@@ -12,19 +12,68 @@ Object.assign(POSApp.prototype, {
     return s.total - this.saleCash(s);
   },
 
+  /* Cobrar un pendiente (fiado): pregunta cómo pagó para que la caja cuadre. */
   markAsPaid(sid) {
-    const idx = this.state.pendingSales.findIndex((s) => s.id === sid);
-    if (idx !== -1) {
-      const s = this.state.pendingSales[idx];
-      s.status = "pagado";
-      s.timestamp = Utils.now();
-      this.state.sales.push(s);
-      this.state.pendingSales.splice(idx, 1);
-      this.saveState();
-      this.render();
-      this.logActivity(`Cobrada: ${Utils.formatCurrency(s.total)}`);
-      Toast.success("Cobrada");
+    const s = this.state.pendingSales.find((x) => x.id === sid);
+    if (!s) return;
+    this._payPendingId = sid;
+    document.getElementById("payPendingInfo").innerHTML =
+      `<div class="done-meta">${Utils.sanitizeInput(s.customer || "")}</div>
+       <div class="done-total num">${Utils.formatCurrency(s.total)}</div>`;
+    const box = document.getElementById("payPendingMethods");
+    const pick = (m) => {
+      this._payPendingMethod = m;
+      box
+        .querySelectorAll(".payment-method")
+        .forEach((x) => x.classList.toggle("active", x.dataset.method === m));
+      document.getElementById("payPendingMixto").style.display =
+        m === "mixto" ? "" : "none";
+    };
+    box.onclick = (e) => {
+      const el = e.target.closest(".payment-method");
+      if (el) pick(el.dataset.method);
+    };
+    pick("efectivo");
+    document.getElementById("payPendingCash").value = "";
+    this.showModal("payPendingModal");
+  },
+
+  confirmPendingPaid() {
+    const idx = this.state.pendingSales.findIndex(
+      (x) => x.id === this._payPendingId,
+    );
+    if (idx === -1) {
+      this.hideModal("payPendingModal");
+      return;
     }
+    const s = this.state.pendingSales[idx];
+    const pm = this._payPendingMethod || "efectivo";
+    if (pm === "mixto") {
+      const cash = Utils.parseFormattedNumber(
+        document.getElementById("payPendingCash").value,
+      );
+      if (!(cash > 0) || cash >= s.total) {
+        Toast.error("En pago mixto, el efectivo debe ser mayor que 0 y menor que el total");
+        return;
+      }
+      s.mixtoEfectivo = cash;
+      s.mixtoTransferencia = s.total - cash;
+    } else {
+      s.mixtoEfectivo = 0;
+      s.mixtoTransferencia = 0;
+    }
+    s.paymentMethod = pm;
+    s.cashReceived = pm === "efectivo" ? s.total : 0;
+    s.change = 0;
+    s.status = "pagado";
+    s.timestamp = Utils.now();
+    this.state.sales.push(s);
+    this.state.pendingSales.splice(idx, 1);
+    this.hideModal("payPendingModal");
+    this.saveState();
+    this.render();
+    this.logActivity(`Cobrada (${pm}): ${Utils.formatCurrency(s.total)}`);
+    Toast.success("Cobrada");
   },
 
   requestEditSale(sid, isPending) {
@@ -32,12 +81,8 @@ Object.assign(POSApp.prototype, {
       Toast.error("Solo admin");
       return;
     }
-    this.state.passwordCallback = () => this.openEditSaleModal(sid, isPending);
-    document.getElementById("adminPassword").value = "";
-    document.getElementById("passwordError").style.display = "none";
-    document.getElementById("passwordModalDesc").textContent =
-      "Contraseña admin";
-    this.showModal("passwordModal");
+    /* Ya entraste como administrador: se abre directo, sin pedir la contraseña */
+    this.openEditSaleModal(sid, isPending);
   },
 
   openEditSaleModal(sid, isPending) {
@@ -60,7 +105,17 @@ Object.assign(POSApp.prototype, {
     document.getElementById("editSaleStatus").value = s.status;
     this.state.editSaleTempItems = JSON.parse(JSON.stringify(s.items));
     this.state.editSaleIsPending = isPending;
-    this.state.editSaleDiscount = s.discount || 0;
+    /* El descuento se recalcula con el tipo que tenía (% o pesos) si cambian los productos */
+    this.state.editSaleDiscountType =
+      s.discountType && s.discountType !== "none"
+        ? s.discountType
+        : s.discount
+          ? "fixed"
+          : "none";
+    this.state.editSaleDiscountValue =
+      s.discountType && s.discountType !== "none"
+        ? s.discountValue || 0
+        : s.discount || 0;
     this.renderEditSaleProducts();
     this.renderEditSaleAddProductSelect();
     this.updateEditSaleTotal();
@@ -194,14 +249,24 @@ Object.assign(POSApp.prototype, {
     this.updateEditSaleTotal();
   },
 
-  getEditSaleTotal() {
-    return Math.max(
+  getEditSaleSubtotal() {
+    return this.state.editSaleTempItems.reduce(
+      (s, i) => s + i.price * i.quantity,
       0,
-      this.state.editSaleTempItems.reduce(
-        (s, i) => s + i.price * i.quantity,
-        0,
-      ) - (this.state.editSaleDiscount || 0),
     );
+  },
+
+  getEditSaleDiscount() {
+    const sub = this.getEditSaleSubtotal();
+    const v = this.state.editSaleDiscountValue || 0;
+    if (this.state.editSaleDiscountType === "percent")
+      return Math.min(sub, sub * (v / 100));
+    if (this.state.editSaleDiscountType === "fixed") return Math.min(sub, v);
+    return 0;
+  },
+
+  getEditSaleTotal() {
+    return Math.max(0, this.getEditSaleSubtotal() - this.getEditSaleDiscount());
   },
 
   updateEditSaleTotal() {
@@ -227,6 +292,9 @@ Object.assign(POSApp.prototype, {
       s.items = [...this.state.editSaleTempItems];
       this.applySaleInventory(s.items, -1);
       s.total = total;
+      s.discount = this.getEditSaleDiscount();
+      s.discountType = this.state.editSaleDiscountType || "none";
+      s.discountValue = this.state.editSaleDiscountValue || 0;
       s.paymentMethod = pm;
       s.status = st;
       /* Mantener el reparto del pago coherente con el nuevo total/método (cuadre de caja) */
@@ -398,7 +466,7 @@ Object.assign(POSApp.prototype, {
     w.document.write(
       `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta
           name="viewport"
-          content="width=device-width,initial-scale=1"><title>Reporte</title><style>body{font-family:Arial,sans-serif;padding:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;padding:8px;text-align:left}th{background:#f59e0b;color:#fff}h1{color:#f59e0b}</style></head><body><h1>🍗 La Plazoleta - Ventas</h1>
+          content="width=device-width,initial-scale=1"><title>Reporte</title><style>body{font-family:Arial,sans-serif;padding:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;padding:8px;text-align:left}th{background:#1c1917;color:#fff}h1{color:#1c1917}</style></head><body><h1>La Plazoleta del Pollo - Ventas</h1>
         <p>${new Date().toLocaleString("es-CO")}</p>
         <table>
         <thead>
@@ -444,7 +512,7 @@ Object.assign(POSApp.prototype, {
     c.innerHTML = r
       .map(
         (s) =>
-          `<div class="sale-item"><div class="sale-info"><div class="sale-id">${Utils.sanitizeInput(s.customer)}</div><div class="sale-details">${Utils.formatDate(s.timestamp)} • ${Utils.formatNumber(s.items.length)} items <span class="status-badge status-${s.status === "pagado" ? "paid" : "pending"}">${s.status}</span></div></div><div class="sale-amount">${Utils.formatCurrency(s.total)}</div></div>`,
+          `<div class="sale-item"><div class="sale-info"><div class="sale-id">${Utils.sanitizeInput(s.customer)}</div><div class="sale-details">${Utils.formatDate(s.timestamp)} • ${Utils.formatNumber(s.items.length)} items <span class="status-badge status-${s.status === "pagado" ? "paid" : "pending"}">${s.status === "pagado" ? "Pagado" : "Pendiente"}</span></div></div><div class="sale-amount">${Utils.formatCurrency(s.total)}</div></div>`,
       )
       .join("");
   },
@@ -483,13 +551,7 @@ Object.assign(POSApp.prototype, {
       Toast.error("Solo el administrador puede eliminar facturas");
       return;
     }
-    this.state.passwordCallback = () =>
-      this.openDeleteSaleModal(sid, !!isPending);
-    document.getElementById("adminPassword").value = "";
-    document.getElementById("passwordError").style.display = "none";
-    document.getElementById("passwordModalDesc").textContent =
-      "Contraseña de administrador";
-    this.showModal("passwordModal");
+    this.openDeleteSaleModal(sid, !!isPending);
   },
 
   openDeleteSaleModal(sid, isPending) {

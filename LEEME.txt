@@ -1,4 +1,4 @@
-LA PLAZOLETA DEL POLLO - POS  (versión 2.3.1)
+LA PLAZOLETA DEL POLLO - POS  (versión 2.5.0)
 =============================================
 
 CONTENIDO DE ESTA CARPETA
@@ -160,3 +160,31 @@ CAMBIOS 2.4.0 (rediseño visual)
     no hay reglas nuevas que pegar.
   - Los archivos vendor/fa (Font Awesome) y vendor/inter ya no se usan y se quitaron; ahora se usan
     vendor/geist y vendor/lucide (copias locales, funcionan sin internet).
+
+CAMBIOS 2.5.0 (broaster por piezas y correcciones)
+  - Pollo broaster por PIEZAS: un pollo crudo se fríe y rinde 9 piezas. Los productos gastan piezas:
+    entero 8 · 1/2 4 · 1/4 2 · porción 1 (la novena pieza queda suelta y se vende como porción).
+    Así el pollo frito que no se vendió ya no «desaparece» de las cuentas.
+  - Freír: botón «Freír broaster» en Inicio y «Freír» en la sección de broaster de Vender (resta
+    crudos y suma 9 piezas por pollo). Si vendes y no alcanzan las piezas fritas, la app fríe sola
+    los crudos que hagan falta y lo avisa.
+  - Las piezas fritas se ven en Inicio, en Vender, en Editar inventario, en Mermas y en «Uso de
+    sobrantes» (ahora se elige de dónde sale: asados, crudos o piezas fritas).
+  - Cerrar el día: las piezas fritas pasan siempre al día siguiente (puedes ajustar el número).
+  - Facturas viejas: al borrarlas devuelven lo que restaron en su momento (crudos).
+  - Administrador: ya no pide contraseña para editar o eliminar facturas, cambiar el fondo de caja ni
+    cerrar el día. Solo cambiar el código del negocio la sigue pidiendo.
+  - Las ventanas nuevas se abren por encima de las que ya estaban abiertas (por ejemplo, eliminar una
+    factura desde «Ventas»).
+  - Entrada con cuentas: mientras se comprueba la sesión no se muestran Administrador/Empleado; la
+    sesión guardada aparece como una tarjeta (inicial, correo recortado, Continuar / Usar otra cuenta).
+  - Nombres: cada cuenta puede tener un Nombre (☁️ Sincronización → Cuentas del negocio → lápiz). La
+    factura, la comanda y las mesas muestran ese nombre; si no tiene, sale «Administrador» o «Empleado»,
+    nunca el correo. Las facturas ya hechas conservan lo que tenían.
+  - Cobrar: cada cobro arranca en efectivo (antes quedaba el método de la venta anterior).
+  - Cobrar un pendiente (fiado) pregunta cómo pagó (efectivo, transferencia o mixto) para que la caja cuadre.
+  - Mermas y uso de sobrantes ya no recortan a 0: el inventario muestra la diferencia real.
+  - Arqueo: no se puede registrar sin escribir el conteo físico.
+  - Editar una factura con descuento en % recalcula el descuento con los productos nuevos.
+  - Las fracciones 1/8, 3/8, 5/8 y 7/8 se escriben con números (antes salían como «%»).
+  - No hay reglas de Firebase nuevas: el contador de piezas usa el nodo «cnt» que ya tenías.

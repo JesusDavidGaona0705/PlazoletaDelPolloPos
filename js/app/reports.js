@@ -39,7 +39,7 @@ Object.assign(POSApp.prototype, {
     w.document.write(
       `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta
           name="viewport"
-          content="width=device-width,initial-scale=1"><title>Reporte</title><style>body{font-family:Arial,sans-serif;padding:20px}h1{color:#f59e0b}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:20px 0}.stat{background:#f3f4f6;padding:15px;border-radius:8px;text-align:center}.stat-value{font-size:24px;font-weight:bold;color:#f59e0b}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:8px;text-align:left}th{background:#f59e0b;color:#fff}</style></head><body><h1>🍗 La Plazoleta - Reporte</h1>
+          content="width=device-width,initial-scale=1"><title>Reporte</title><style>body{font-family:Arial,sans-serif;padding:20px}h1{color:#1c1917}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:20px 0}.stat{background:#f3f4f6;padding:15px;border-radius:8px;text-align:center}.stat-value{font-size:24px;font-weight:bold;color:#1c1917}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:8px;text-align:left}th{background:#f59e0b;color:#fff}</style></head><body><h1>🍗 La Plazoleta - Reporte</h1>
         <p>${new Date().toLocaleDateString("es-CO", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</p><div class="stats"><div class="stat"><div>Ventas</div><div class="stat-value">${Utils.formatCurrency(totalVentas)}</div></div><div class="stat"><div>Transacciones</div><div class="stat-value">${Utils.formatNumber(this.state.sales.length)}</div>
         </div>
         <div class="stat">
@@ -126,6 +126,8 @@ Object.assign(POSApp.prototype, {
     document.getElementById("homeTotal").textContent = Utils.formatChickens(
       r + c,
     );
+    const hf = document.getElementById("homeFried");
+    if (hf) hf.textContent = Utils.formatNumber(this.state.chickens.fried || 0);
     document.getElementById("headerCrudos").textContent =
       Utils.formatChickens(r);
     document.getElementById("headerAsados").textContent =

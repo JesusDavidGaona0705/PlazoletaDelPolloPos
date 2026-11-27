@@ -8,9 +8,15 @@ Object.assign(POSApp.prototype, {
     let noStock = false;
     let stockAlert = "";
     if (info) {
-      const avail = this.state.chickens[info.source] || 0;
-      stockText = `${Utils.formatChickens(avail)} ${SOURCE_LABEL[info.source]}`;
-      noStock = avail + 1e-9 < info.units;
+      const avail = this.sourceAvail(info.source);
+      const need = this.sourceNeed(info.source, info.units);
+      if (info.source === "fried") {
+        const n = Math.floor((avail + 1e-9) / need);
+        stockText = `${n} ${n === 1 ? "disponible" : "disponibles"}`;
+      } else {
+        stockText = `${Utils.formatChickens(avail)} ${SOURCE_LABEL[info.source]}`;
+      }
+      noStock = avail + 1e-9 < need;
     } else if (p.stock <= 3) {
       lowStock = true;
       if (p.stock > 0) stockText = `Quedan ${Utils.formatNumber(p.stock)}`;
@@ -79,13 +85,14 @@ Object.assign(POSApp.prototype, {
         if (kind === "asado")
           count = `<span class="num">${Utils.formatChickens(this.state.chickens.cooked)}</span> asados disponibles`;
         if (kind === "broaster")
-          count = `<span class="num">${Utils.formatChickens(this.state.chickens.raw)}</span> crudos disponibles`;
+          count = `<span class="num">${Utils.formatChickens(this.state.chickens.raw)}</span> crudos · <span class="num">${Utils.formatNumber(this.state.chickens.fried || 0)}</span> piezas fritas`;
         return `
         <div class="product-section" data-category="${Utils.sanitizeInput(c.id)}" style="--cat:${this.categoryColor(c)}">
           <div class="product-section-header">
             <span class="section-emoji">${Utils.sanitizeInput(c.emoji)}</span>
             <span class="section-title">${Utils.sanitizeInput(c.name)}</span>
             <span class="section-count">${count}</span>
+            ${kind === "broaster" ? '<button type="button" class="btn btn-outline btn-sm fry-btn" onclick="app.openFryModal()"><i class="ic ic-flame"></i> Freír</button>' : ""}
           </div>
           <div class="products-grid">${items.map((p) => this.renderProductCard(p)).join("")}</div>
         </div>`;
@@ -116,9 +123,12 @@ Object.assign(POSApp.prototype, {
     if (!p) return;
     const info = this.getChickenInfo(p);
     if (info) {
-      const avail = this.state.chickens[info.source] || 0;
-      if (avail + 1e-9 < info.units) {
-        const msg = `Solo hay ${Utils.formatChickens(avail)} ${SOURCE_LABEL[info.source]}. ¿Vender de todos modos?`;
+      const avail = this.sourceAvail(info.source);
+      if (avail + 1e-9 < this.sourceNeed(info.source, info.units)) {
+        const msg =
+          info.source === "fried"
+            ? `Solo alcanzan ${Utils.formatNumber(avail)} piezas (fritas y crudos por freír). ¿Vender de todos modos?`
+            : `Solo hay ${Utils.formatChickens(avail)} ${SOURCE_LABEL[info.source]}. ¿Vender de todos modos?`;
         if (!confirm(msg)) return;
       }
     }
@@ -274,6 +284,15 @@ Object.assign(POSApp.prototype, {
             `<option value="${c.id}">${Utils.sanitizeInput(c.name)}</option>`,
         )
         .join("");
+    /* Cada cobro arranca en efectivo: antes se quedaba el método de la venta anterior */
+    this.state.selectedPaymentMethod = "efectivo";
+    document
+      .querySelectorAll("#paymentMethods .payment-method")
+      .forEach((x) =>
+        x.classList.toggle("active", x.dataset.method === "efectivo"),
+      );
+    document.getElementById("cashReceivedGroup").style.display = "block";
+    document.getElementById("mixtoPaymentSection").style.display = "none";
     this.state.selectedOrderStatus = "pagado";
     document
       .querySelectorAll("#statusMethods .payment-method")
@@ -436,6 +455,8 @@ Object.assign(POSApp.prototype, {
       items: [...this.state.cart],
       total,
       discount,
+      discountType: this.state.discountType || "none",
+      discountValue: this.state.discountValue || 0,
       paymentMethod: pm,
       cashReceived,
       mixtoEfectivo: pm === "mixto" ? mixtoE : 0,

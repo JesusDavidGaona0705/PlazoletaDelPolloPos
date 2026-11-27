@@ -432,7 +432,7 @@ Object.assign(POSApp.prototype, {
           : `<div class="product-manage-emoji">${Utils.sanitizeInput(this.emojiOf(p))}</div>`;
         const info = this.getChickenInfo(p);
         const portion = info
-          ? ` • ${Utils.formatChickens(info.units)} pollo (${SOURCE_LABEL[info.source]})`
+          ? ` • ${this.chickenInfoText(info)}`
           : "";
         const variants = p.hasVariants
           ? ` • ${Utils.formatNumber(p.variants.length)} var.`

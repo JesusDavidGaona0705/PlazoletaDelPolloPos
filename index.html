@@ -28,10 +28,14 @@
     >
 
     <div class="login-screen" id="loginScreen">
-      <div class="login-card">
+      <div class="login-card" id="loginCard">
         <div class="login-logo"><img src="icons/logo-plazoleta.png" alt="La Plazoleta del Pollo" /></div>
         <div class="login-title">Bienvenido</div>
         <div class="login-subtitle">Elige cómo vas a entrar</div>
+        <div class="login-checking" id="loginChecking" role="status">
+          <div class="loading-spinner"></div>
+          <p>Comprobando tu sesión…</p>
+        </div>
         <button class="login-role-btn" onclick="app.loginAs('employee')">
           <div class="login-role-icon employee"><i class="fas fa-user"></i></div>
           <div class="login-role-info">
@@ -48,13 +52,15 @@
         </button>
         <div id="accountLogin" style="display: none">
           <div id="accSession" class="acc-session" style="display: none">
-            <div class="acc-session-label">Hay una sesión guardada en este equipo</div>
-            <button class="btn btn-primary btn-block" onclick="Cloud.continueSession()">
-              Continuar como <b id="accSessionEmail"></b>
-            </button>
-            <button class="btn btn-outline btn-block" onclick="Cloud.switchAccount()" style="margin-top: 0.4rem">
-              Usar otra cuenta
-            </button>
+            <div class="acc-profile">
+              <span class="acc-avatar" id="accSessionAvatar">?</span>
+              <div class="acc-profile-info">
+                <div class="acc-session-label">Sesión guardada en este equipo</div>
+                <div class="acc-profile-mail" id="accSessionEmail"></div>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-block" onclick="Cloud.continueSession()">Continuar</button>
+            <button class="btn btn-outline btn-block" onclick="Cloud.switchAccount()">Usar otra cuenta</button>
           </div>
           <div id="accForm">
           <div class="form-group" style="margin-bottom: 0.5rem">
@@ -122,6 +128,16 @@
       </div>
     </div>
 
+    <script>
+      /* Si este equipo ya usa cuentas, no se muestran Administrador/Empleado mientras se comprueba la sesión */
+      try {
+        if (localStorage.getItem("pos_accounts") === "1") {
+          var lc = document.getElementById("loginCard");
+          lc.dataset.state = "checking";
+          setTimeout(function () { delete lc.dataset.state; }, 9000);
+        }
+      } catch (e) {}
+    </script>
     <div class="loading-screen hidden" id="loadingScreen">
       <div class="loading-spinner"></div>
       <p style="margin-top: 0.75rem; font-weight: 600; font-size: 0.9rem">Cargando...</p>
@@ -274,8 +290,13 @@
                   <div class="chicken-label">Asados</div>
                   <div class="chicken-count" id="homeAsados">0</div>
                 </div>
-                <div class="chicken-card total">
+                <div class="chicken-card fried">
                   <div class="chicken-emoji"><i class="ic ic-drumstick"></i></div>
+                  <div class="chicken-label">Piezas fritas</div>
+                  <div class="chicken-count" id="homeFried">0</div>
+                </div>
+                <div class="chicken-card total">
+                  <div class="chicken-emoji"><i class="ic ic-layers"></i></div>
                   <div class="chicken-label">Total</div>
                   <div class="chicken-count" id="homeTotal">0</div>
                 </div>
@@ -288,6 +309,9 @@
                   <i class="fas fa-fire"></i> Cocinar
                 </button>
               </div>
+              <button class="btn btn-outline btn-block" style="margin-top: 8px" onclick="app.openFryModal()" id="fryBtn">
+                <i class="ic ic-flame"></i> Freír broaster
+              </button>
             </div>
 
             <button class="btn btn-outline admin-only" onclick="app.openReceiptSettings()" id="receiptSettingsBtn">
@@ -482,8 +506,19 @@
               </div>
             </div>
             <div class="form-group">
+              <label class="form-label">¿De dónde sale?</label>
+              <div class="expense-categories" style="grid-template-columns: repeat(3, minmax(0, 1fr))">
+                <button class="category-btn merma-source-btn active" data-source="cooked" onclick="app.setMermaSource('cooked')"><i class="ic ic-flame"></i> Asados</button>
+                <button class="category-btn merma-source-btn" data-source="raw" onclick="app.setMermaSource('raw')"><i class="ic ic-egg"></i> Crudos</button>
+                <button class="category-btn merma-source-btn" data-source="fried" onclick="app.setMermaSource('fried')"><i class="ic ic-drumstick"></i> Piezas fritas</button>
+              </div>
+            </div>
+            <div class="form-group">
               <label class="form-label">Cantidad</label
               ><input type="text" class="form-input qty-input" id="mermaQuantity" placeholder="0" />
+              <div style="font-size: 0.75rem; color: var(--tx3); margin-top: 4px" id="mermaQtyHint">
+                Cantidad en pollos (puedes usar ½, ¼, ⅛)
+              </div>
             </div>
             <div class="form-group">
               <label class="form-label">Detalle</label
@@ -528,6 +563,8 @@
                   onclick="app.setUsageSource('cooked')"><i class="ic ic-flame"></i> De los asados</button>
                 <button class="category-btn usage-source-btn" data-source="raw"
                   onclick="app.setUsageSource('raw')"><i class="ic ic-egg"></i> De los crudos</button>
+                <button class="category-btn usage-source-btn" data-source="fried"
+                  onclick="app.setUsageSource('fried')"><i class="ic ic-drumstick"></i> De las piezas fritas</button>
               </div>
             </div>
             <div class="form-group">
@@ -1136,6 +1173,13 @@
           <label class="form-label"><i class="ic ic-flame"></i> Asados</label
           ><input type="text" class="form-input qty-input" id="chickensCooked" placeholder="0" />
         </div>
+        <div class="form-group">
+          <label class="form-label"><i class="ic ic-drumstick"></i> Piezas de broaster fritas</label
+          ><input type="text" class="form-input" inputmode="numeric" id="chickensFried" placeholder="0" />
+          <div style="font-size: 0.75rem; color: var(--tx3); margin-top: 4px">
+            Cada pollo frito rinde 9 piezas. Cuéntalas una a una.
+          </div>
+        </div>
         <div
           style="
             background: var(--bg3);
@@ -1153,6 +1197,37 @@
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="app.hideModal('chickenModal')">Cancelar</button>
           <button class="btn btn-success" onclick="app.saveChickenCount()"><i class="ic ic-circle-check"></i> Confirmar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="fryModal" role="dialog" aria-modal="true">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 class="modal-title"><i class="ic ic-flame"></i> Freír broaster</h3>
+          <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('fryModal')">
+            &times;
+          </button>
+        </div>
+        <div style="background: var(--bg3); padding: 0.6rem; border-radius: var(--rs); margin-bottom: 0.75rem">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 0.3rem; font-size: 0.85rem">
+            <span><i class="ic ic-egg"></i> Crudos:</span><strong id="fryAvailableRaw">0</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-size: 0.85rem">
+            <span><i class="ic ic-drumstick"></i> Piezas fritas:</span><strong id="fryCurrentFried">0</strong>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="fryQuantity">¿Cuántos pollos enteros se frieron?</label>
+          <input type="text" class="form-input" inputmode="numeric" id="fryQuantity" placeholder="1" oninput="app.updateFryPreview()" onkeydown="if (event.key === 'Enter') app.confirmFry()" />
+          <div style="font-size: 0.85rem; font-weight: 600; margin-top: 6px" id="fryPreview"></div>
+          <div style="font-size: 0.75rem; color: var(--tx3); margin-top: 4px">
+            1 pollo crudo = 9 piezas fritas. Si vendes sin haber freído, la app fríe un crudo sola.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="app.hideModal('fryModal')">Cancelar</button>
+          <button class="btn btn-primary" onclick="app.confirmFry()"><i class="ic ic-flame"></i> Freír</button>
         </div>
       </div>
     </div>
@@ -1496,12 +1571,47 @@
           ><input type="text" class="form-input qty-input" id="leftoverCookedForTomorrow" placeholder="0" />
         </div>
         <div class="form-group">
+          <label class="form-label">Piezas de broaster fritas para mañana</label
+          ><input type="text" class="form-input" inputmode="numeric" id="leftoverFriedForTomorrow" placeholder="0" />
+          <div style="font-size: 0.75rem; color: var(--tx3); margin-top: 4px">
+            Las piezas fritas que no se vendieron pasan al día siguiente.
+          </div>
+        </div>
+        <div class="form-group" id="resetPasswordGroup">
           <label class="form-label">Contraseña</label
           ><input type="password" class="form-input" id="resetPassword" placeholder="Contraseña" />
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="app.hideModal('resetDayModal')">Cancelar</button>
           <button class="btn btn-danger" onclick="app.resetDay()"><i class="ic ic-refresh-cw"></i> Confirmar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="payPendingModal" role="dialog" aria-modal="true">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 class="modal-title"><i class="ic ic-hand-coins"></i> Cobrar pendiente</h3>
+          <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('payPendingModal')">
+            &times;
+          </button>
+        </div>
+        <div id="payPendingInfo" class="done-info" style="text-align: center"></div>
+        <div class="form-group">
+          <label class="form-label">¿Cómo pagó?</label>
+          <div class="payment-methods" id="payPendingMethods">
+            <div class="payment-method active" data-method="efectivo"><i class="fas fa-money-bill-wave"></i><div>Efectivo</div></div>
+            <div class="payment-method" data-method="transferencia"><i class="fas fa-mobile-alt"></i><div>Transf.</div></div>
+            <div class="payment-method" data-method="mixto"><i class="fas fa-exchange-alt"></i><div>Mixto</div></div>
+          </div>
+        </div>
+        <div class="form-group" id="payPendingMixto" style="display: none">
+          <label class="form-label">Parte en efectivo (el resto fue transferencia)</label>
+          <input type="text" class="form-input money-input" id="payPendingCash" placeholder="$ 0" />
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="app.hideModal('payPendingModal')">Cancelar</button>
+          <button class="btn btn-primary" onclick="app.confirmPendingPaid()"><i class="ic ic-circle-check"></i> Registrar pago</button>
         </div>
       </div>
     </div>

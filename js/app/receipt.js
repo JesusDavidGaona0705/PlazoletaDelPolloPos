@@ -35,7 +35,8 @@ Object.assign(POSApp.prototype, {
   },
 
   currentUserLabel() {
-    if (this.accountEmail) return String(this.accountEmail).split("@")[0];
+    /* Nombre de la persona; si aún no tiene, su rol. Nunca el correo. */
+    if (this.accountName) return this.accountName;
     return this.currentRole === "admin" ? "Administrador" : "Empleado";
   },
 

@@ -19,6 +19,7 @@ const Cloud = (() => {
   const CNT = {
     raw: ["chickens", "raw"],
     cooked: ["chickens", "cooked"],
+    fried: ["chickens", "fried"],
     sold: ["totalChickensSold"],
     inv: ["invoiceSeq"],
   };
@@ -379,7 +380,8 @@ const Cloud = (() => {
       e.quantity = Math.max(0, Math.round(+e.quantity || 0));
       e.price = +e.price || 0;
       e.chickenUnits = +e.chickenUnits || 0;
-      if (!["raw", "cooked"].includes(e.chickenSource)) e.chickenSource = null;
+      if (!["raw", "cooked", "fried"].includes(e.chickenSource))
+        e.chickenSource = null;
       if (!e.quantity) return null;
     }
     if (c === "openOrders") {
@@ -860,6 +862,7 @@ const Cloud = (() => {
         (snap) => {
           me = snap.val();
           staffKnown = true;
+          if (app && app.setAccountName) app.setAccountName(me && me.n);
           if (booted) gate();
           if (modalOpen()) renderModal();
         },
@@ -1027,7 +1030,7 @@ const Cloud = (() => {
       rememberEmail(user.email);
       denied.clear();
       ensureDb();
-      app.loginFromCloud(r, user.email);
+      app.loginFromCloud(r, user.email, me && me.n);
       if (r === "admin")
         loadRequests().then(() => {
           const n = Object.keys(requests).length;
@@ -1310,6 +1313,7 @@ const Cloud = (() => {
     "Ese correo ya tuvo una cuenta con otra contraseña. Pídele a la persona que entre con «Entrar con una cuenta» (puede usar «¿Olvidaste tu contraseña?»): te llegará aquí una solicitud para aprobar.";
   async function createAdmin() {
     const e = val("accNewEmail"),
+      nm = val("accNewName").slice(0, 40),
       p = ($("accNewPass") || { value: "" }).value;
     if (!auth) {
       Toast.error("Sin conexión con Firebase");
@@ -1321,16 +1325,17 @@ const Cloud = (() => {
     }
     try {
       user = await createOrReuse(auth, e, p);
+      const rec = nm ? { r: "admin", e: e, n: nm } : { r: "admin", e: e };
       await ref.update({
-        ["staff/" + user.uid]: { r: "admin", e: e },
+        ["staff/" + user.uid]: rec,
         accounts: true,
       });
       LSset("pos_accounts", "1");
       LSset("pos_role_" + user.uid, "admin");
       accountsCloud = true;
       staffKnown = true;
-      me = { r: "admin", e: e };
-      staff = Object.assign({}, staff, { [user.uid]: { r: "admin", e: e } });
+      me = rec;
+      staff = Object.assign({}, staff, { [user.uid]: rec });
       Toast.success(
         "Cuenta de administrador creada. Ahora actualiza las reglas de Firebase (abajo).",
       );
@@ -1346,6 +1351,7 @@ const Cloud = (() => {
   }
   async function addStaff() {
     const e = val("accNewEmail"),
+      nm = val("accNewName").slice(0, 40),
       p = ($("accNewPass") || { value: "" }).value,
       r = val("accNewRole") || "employee";
     if (!e || p.length < 6) {
@@ -1358,7 +1364,7 @@ const Cloud = (() => {
       const u = await createOrReuse(sec.auth(), e, p);
       const uid = u.uid;
       await sec.auth().signOut();
-      await ref.child("staff/" + uid).set({ r: r, e: e });
+      await ref.child("staff/" + uid).set(nm ? { r: r, e: e, n: nm } : { r: r, e: e });
       await ref
         .child("requests/" + uid)
         .remove()
@@ -1366,6 +1372,7 @@ const Cloud = (() => {
       Toast.success("Cuenta agregada: " + e);
       if ($("accNewEmail")) $("accNewEmail").value = "";
       if ($("accNewPass")) $("accNewPass").value = "";
+      if ($("accNewName")) $("accNewName").value = "";
     } catch (err) {
       if (err.code === "pos/exists-other-password") Toast.warning(EXISTS_MSG);
       else Toast.error(authMsg(err.code || err.message));
@@ -1375,6 +1382,26 @@ const Cloud = (() => {
           await sec.delete();
         } catch (x) {}
       }
+    }
+  }
+  /* El nombre que sale en las facturas (en vez del correo). Solo el administrador lo cambia. */
+  async function setStaffName(uid) {
+    const cur = (staff && staff[uid]) || {};
+    const nm = prompt("Nombre que saldrá en las facturas", cur.n || "");
+    if (nm === null) return;
+    const clean = nm.trim().slice(0, 40);
+    try {
+      if (clean) await ref.child("staff/" + uid + "/n").set(clean);
+      else await ref.child("staff/" + uid + "/n").remove();
+      staff = Object.assign({}, staff, {
+        [uid]: Object.assign({}, cur, { n: clean || undefined }),
+      });
+      if (user && uid === user.uid && app && app.setAccountName)
+        app.setAccountName(clean);
+      Toast.success(clean ? "Nombre guardado: " + clean : "Nombre quitado");
+      renderModal();
+    } catch (err) {
+      Toast.error(authMsg(err.code || err.message));
     }
   }
   async function removeStaff(uid) {
@@ -1570,6 +1597,12 @@ const Cloud = (() => {
               autocomplete="off"
               style="margin-bottom:.4rem"><input
               class="form-input"
+              id="accNewName"
+              placeholder="Nombre (saldrá en las facturas)"
+              autocomplete="off"
+              maxlength="40"
+              style="margin-bottom:.4rem"><input
+              class="form-input"
               id="accNewPass"
               type="password"
               placeholder="Contraseña (mínimo 6)"
@@ -1585,11 +1618,16 @@ const Cloud = (() => {
             return (
               '<div class="sync-dev sync-staff"><span>' +
               (s.r === "admin" ? '<i class="ic ic-shield-check"></i>' : '<i class="ic ic-user"></i>') +
-              " " +
+              " <b>" +
+              esc(s.n || "Sin nombre") +
+              "</b> <small>" +
               esc(s.e || uid) +
-              " <small>(" +
+              " · " +
               (s.r === "admin" ? "admin" : "empleado") +
-              ")</small></span>" +
+              "</small></span>" +
+              '<button class="btn btn-outline btn-sm" title="Nombre que sale en las facturas" onclick="Cloud.setStaffName(\'' +
+              esc(uid) +
+              "')\"><i class='ic ic-pencil'></i></button>" +
               '<button class="btn btn-outline btn-sm" title="Enviar correo para cambiar la contraseña" onclick="Cloud.resetStaff(\'' +
               esc(uid) +
               "')\"><i class='ic ic-key-round'></i></button>" +
@@ -1633,6 +1671,12 @@ const Cloud = (() => {
               type="email"
               placeholder="Correo"
               autocomplete="off"
+              style="margin-bottom:.4rem"><input
+              class="form-input"
+              id="accNewName"
+              placeholder="Nombre (saldrá en las facturas)"
+              autocomplete="off"
+              maxlength="40"
               style="margin-bottom:.4rem"><input
               class="form-input"
               id="accNewPass"
@@ -1793,6 +1837,7 @@ const Cloud = (() => {
     createAdmin,
     addStaff,
     removeStaff,
+    setStaffName,
     approveRequest,
     rejectRequest,
     resetMine,

@@ -71,7 +71,8 @@ const Utils = {
       whole += 1;
       eighths = 0;
     }
-    const frac = ["", "⅛", "¼", "⅜", "½", "⅝", "¾", "⅞"][eighths];
+    /* ⅛ ⅜ ⅝ ⅞ no existen en la tipografía de las cifras (se veían como «%»): se escriben 1/8, 3/8… */
+    const frac = ["", "1/8", "¼", "3/8", "½", "5/8", "¾", "7/8"][eighths];
     if (!frac) return sign + whole;
     return sign + (whole ? whole + " " : "") + frac;
   },
