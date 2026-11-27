@@ -23,15 +23,34 @@ Object.assign(POSApp.prototype, {
   },
 
   /* Consecutivo de facturas: contador sincronizado (no se reinicia al cerrar el día). */
-  nextInvoiceNumber() {
+  localMaxInvoice() {
     const all = [
       ...(this.state.sales || []),
       ...(this.state.pendingSales || []),
     ];
-    const maxUsed = all.reduce((m, s) => Math.max(m, +s.number || 0), 0);
-    const n = Math.max(+this.state.invoiceSeq || 0, maxUsed) + 1;
+    /* parseInt: los números provisionales («124-K3») cuentan por su parte numérica */
+    const maxUsed = all.reduce((m, s) => Math.max(m, parseInt(s.number, 10) || 0), 0);
+    return Math.max(+this.state.invoiceSeq || 0, maxUsed);
+  },
+
+  /* Con internet, Firebase reparte el número (transacción: dos cajas nunca reciben el mismo).
+     Sin internet, número provisional con la marca de esta caja («124-K3») para no chocar con otra. */
+  async nextInvoiceNumber() {
+    const floor = this.localMaxInvoice();
+    let n = null;
+    if (typeof Cloud !== "undefined" && Cloud.reserveInvoice) {
+      try {
+        n = await Cloud.reserveInvoice(floor);
+      } catch (e) {}
+    }
+    if (n) {
+      this.state.invoiceSeq = n;
+      return n;
+    }
+    n = floor + 1;
     this.state.invoiceSeq = n;
-    return n;
+    const syncing = typeof Cloud !== "undefined" && Cloud.info && Cloud.info().status !== "local";
+    return syncing && Cloud.deviceTag ? n + "-" + Cloud.deviceTag() : n;
   },
 
   currentUserLabel() {
@@ -249,8 +268,10 @@ Object.assign(POSApp.prototype, {
     const go = () => {
       try {
         /* Página del tamaño exacto de la factura: sin hoja en blanco ni espacio de más */
-        const rc = d.querySelector(".rc");
-        const px = rc ? Math.ceil(rc.getBoundingClientRect().height) : 0;
+        const rc = d.querySelector(".rcpt, .rc");
+        let px = rc ? Math.ceil(rc.getBoundingClientRect().height) : 0;
+        /* Si no se encontró el bloque, medir todo el documento (nunca dejar la página mínima) */
+        if (!px) px = Math.ceil(d.documentElement.scrollHeight || d.body.scrollHeight || 0);
         const mm = Math.max(40, Math.ceil((px * 25.4) / 96) + 2);
         const st = d.createElement("style");
         st.textContent = `@page{size:${paper}mm ${mm}mm;margin:0}html,body{height:auto}`;

@@ -1,4 +1,4 @@
-LA PLAZOLETA DEL POLLO - POS  (versión 2.6.0)
+LA PLAZOLETA DEL POLLO - POS  (versión 2.7.0)
 =============================================
 
 CONTENIDO DE ESTA CARPETA
@@ -207,3 +207,20 @@ CAMBIOS 2.6.0 (iconos, factura nueva, reportes y caja)
   - Reportes rediseñados: tarjetas de resumen (sin texto cortado en el celular), ventas por hora,
     top 5 de productos, utilidad, PDF/CSV/Imprimir con el mismo estilo, actividad plegable.
   - No hay reglas de Firebase nuevas.
+
+CAMBIOS 2.7.0 (factura en una hoja, vista previa del enlace y varias cajas)
+  - Impresión: la factura salía partida en 5 hojas y en horizontal porque no se medía bien su alto.
+    Ahora sale en UNA hoja vertical del largo justo (80 mm y 58 mm).
+  - Vista previa del enlace nueva (icons/og-pos.jpg): fondo oscuro, titular, la pantalla Vender real y
+    una mini factura «PAGADO». WhatsApp guarda en caché: si no cambia, envíalo con algo al final
+    (por ejemplo ...vercel.app/?v=3) o pídele a un contacto que lo mande de nuevo.
+  - Dos cajas ya no repiten el número de factura: Firebase reparte cada número al cobrar. Sin internet,
+    la caja usa un número provisional con su marca (ej. 000124-K3) para no chocar con otra.
+  - Cobrar: un doble toque ya no crea dos ventas.
+  - Fiado duplicado: si una venta queda a la vez en Ventas y en Pendientes (dos cajas la movieron a la
+    vez), la app la deja solo donde corresponde.
+  - Editar inventario de pollos y stock de un producto: solo se aplica lo que cambias tú, sumado a lo
+    actual. Si otra caja vendió mientras tenías la ventana abierta, no se pierde esa venta.
+  - REGLAS DE FIREBASE NUEVAS: pega firebase-reglas-2-con-cuentas.json en Firebase → Realtime Database
+    → Reglas → Publicar. Los empleados ya no pueden modificar ni borrar ventas ni clientes (solo
+    crearlos); cobrar un fiado y las mesas siguen funcionando. Hasta que las pegues todo sigue como antes.

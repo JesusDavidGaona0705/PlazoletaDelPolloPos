@@ -266,6 +266,10 @@ Object.assign(POSApp.prototype, {
         const old = this.state.products[idx];
         if (!this.state.tempImageData && old.image) pd.image = old.image;
         if (old._o != null) pd._o = old._o;
+        /* Stock: se aplica solo la diferencia escrita, para no pisar ventas de otra caja */
+        if (!isChicken && this._stockOpen && this._stockOpen.id === eid)
+          pd.stock = (old.stock || 0) + (s - this._stockOpen.v);
+        this._stockOpen = null;
         this.state.products[idx] = pd;
       }
       Toast.success("Actualizado");
@@ -293,6 +297,7 @@ Object.assign(POSApp.prototype, {
     document.getElementById("productName").value = p.name;
     document.getElementById("productPrice").value = Utils.formatNumber(p.price);
     document.getElementById("productStock").value = Utils.formatNumber(p.stock);
+    this._stockOpen = { id: p.id, v: p.stock || 0 };
     Utils.renderIconPicker("productIconPicker", "productEmoji", this.emojiOf(p));
     document.getElementById("productFavorite").checked = p.favorite || false;
     document.getElementById("productActive").checked = p.active !== false;

@@ -415,6 +415,16 @@ Object.assign(POSApp.prototype, {
   },
 
   async completeSale() {
+    if (this._selling) return; /* doble toque: una sola venta */
+    this._selling = true;
+    try {
+      await this.completeSaleInner();
+    } finally {
+      this._selling = false;
+    }
+  },
+
+  async completeSaleInner() {
     if (this.state.cart.length === 0) {
       this.hideModal("checkoutModal");
       Toast.warning("Carrito vacío");
@@ -466,9 +476,16 @@ Object.assign(POSApp.prototype, {
       Toast.error("Insuficiente");
       return;
     }
+    const number = await this.nextInvoiceNumber();
+    /* Mientras se pedía el número no cambió nada importante, pero se revisa lo de la mesa otra vez */
+    if (src && !this.tableChargeValid(src)) {
+      Toast.error(`${src.label} cambió mientras cobrabas. Revisa y vuelve a cobrar.`);
+      this.hideModal("checkoutModal");
+      return;
+    }
     const sale = {
       id: Utils.generateId(),
-      number: this.nextInvoiceNumber(),
+      number,
       by: this.currentUserLabel(),
       timestamp: Utils.now(),
       customer: customerName,

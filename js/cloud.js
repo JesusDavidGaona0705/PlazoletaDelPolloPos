@@ -231,8 +231,27 @@ const Cloud = (() => {
       }
     });
   }
+  /* Una venta no puede estar a la vez en «ventas» y en «pendientes» (dos cajas la movieron a la vez).
+     Manda el campo status: pagado → ventas; pendiente → pendientes. Devuelve cuántas quitó. */
+  function dedupeSales() {
+    const S = app.state;
+    if (!Array.isArray(S.sales) || !Array.isArray(S.pendingSales)) return 0;
+    const inSales = new Set(S.sales.map((x) => x.id));
+    const inPend = new Set(S.pendingSales.map((x) => x.id));
+    const p0 = S.pendingSales.length,
+      s0 = S.sales.length;
+    S.pendingSales = S.pendingSales.filter((x) => !(x.status === "pagado" && inSales.has(x.id)));
+    /* Quitar de ventas solo lo hace el admin (las reglas no dejan a un empleado borrar ventas) */
+    if (app.currentRole === "admin")
+      S.sales = S.sales.filter((x) => !(x.status === "pendiente" && inPend.has(x.id)));
+    /* Si aún queda repetida (la copia vieja dice «pendiente» y la otra «pagado»), gana la pagada */
+    const sIds = new Set(S.sales.filter((x) => x.status !== "pendiente").map((x) => x.id));
+    S.pendingSales = S.pendingSales.filter((x) => !sIds.has(x.id));
+    return p0 - S.pendingSales.length + (s0 - S.sales.length);
+  }
   function flat() {
     prep();
+    dedupeSales();
     const S = app.state,
       ent = {},
       num = {};
@@ -458,6 +477,27 @@ const Cloud = (() => {
         if (modalOpen()) renderModal();
       });
   }
+  /* Reserva el siguiente número de factura en la nube con una transacción (atómica entre cajas).
+     Devuelve el número, o null si no hay conexión/permiso (la app usa entonces uno provisional). */
+  async function reserveInvoice(floor) {
+    if (!ready || !ref || status !== "online" || denied.has("cnt")) return null;
+    try {
+      const res = await withTimeout(
+        ref.child("cnt/inv").transaction((v) => Math.max(+v || 0, +floor || 0) + 1),
+        3500,
+      );
+      if (!res || !res.committed) return null;
+      const n = +res.snapshot.val();
+      if (!n) return null;
+      shadow["cnt/inv"] = n; /* ya está en la nube: no subir otro incremento */
+      persistShadow();
+      return n;
+    } catch (e) {
+      if (isDenied(e)) denied.add("cnt");
+      return null;
+    }
+  }
+  const deviceTag = () => deviceId.slice(-2).toUpperCase();
   function schedulePush() {
     if (!ready) return;
     clearTimeout(pushT);
@@ -614,6 +654,7 @@ const Cloud = (() => {
         }
         shadow["cfg/" + k] = rv;
       });
+    if (dedupeSales()) changed = true;
     if (changed) {
       app.persistLocal();
       persistShadow();
@@ -1525,8 +1566,17 @@ const Cloud = (() => {
         ".validate": "newData.hasChildren(['e','t'])",
       },
     };
+    /* Empleados: crean ventas y clientes pero no los modifican ni borran (eso es del admin, igual que en la app).
+       Pendientes y bitácora: crear y borrar (cobrar un fiado lo mueve a ventas; la bitácora recorta lo viejo). */
+    const only = (cond) => ({
+      ".read": S,
+      $id: { ".write": "(" + A + ") || (" + S + " && " + cond + ")" },
+    });
     EMP_NODES.forEach((n) => {
-      node[n] = { ".read": S, ".write": S };
+      if (n === "sales" || n === "clients") node[n] = only("!data.exists()");
+      else if (n === "pendingSales" || n === "activityLog")
+        node[n] = only("(!data.exists() || !newData.exists())");
+      else node[n] = { ".read": S, ".write": S };
     });
     ADM_NODES.forEach((n) => {
       node[n] = { ".read": n === "archives" ? A : S, ".write": A };
@@ -1895,6 +1945,8 @@ const Cloud = (() => {
     resetStaff,
     copyRules,
     rulesText,
+    reserveInvoice,
+    deviceTag,
     now: () => Date.now() + offset,
     offset: () => offset,
     accountsFlag,

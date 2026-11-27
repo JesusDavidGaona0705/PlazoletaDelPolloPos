@@ -35,6 +35,8 @@ Object.assign(POSApp.prototype, {
 
   openChickenModal() {
     const ch = this.state.chickens;
+    /* Lo que se veía al abrir: al guardar solo se aplica lo que la persona cambió */
+    this._chOpen = { raw: ch.raw || 0, cooked: ch.cooked || 0, fried: ch.fried || 0 };
     document.getElementById("chickensRaw").value = Utils.formatQty(ch.raw || 0);
     document.getElementById("chickensCooked").value = Utils.formatQty(
       ch.cooked || 0,
@@ -67,14 +69,28 @@ Object.assign(POSApp.prototype, {
       Toast.error("Las piezas fritas se cuentan una a una (números enteros)");
       return;
     }
-    this.state.chickens.raw = r;
-    this.state.chickens.cooked = c;
-    this.state.chickens.fried = Math.round(f);
+    /* Si otra caja vendió o coció mientras tenías la ventana abierta, no se le pisa:
+       cada valor cambia solo por la diferencia que tú escribiste. */
+    const open = this._chOpen || { raw: r, cooked: c, fried: Math.round(f) };
+    const ch = this.state.chickens;
+    const apply = (k, typed) => {
+      const d = typed - open[k];
+      if (Math.abs(d) < 1e-9) return false;
+      ch[k] = Math.round(((ch[k] || 0) + d) * 1000) / 1000;
+      return true;
+    };
+    const moved = Math.abs((ch.raw || 0) - open.raw) > 1e-9 || Math.abs((ch.cooked || 0) - open.cooked) > 1e-9 || Math.abs((ch.fried || 0) - open.fried) > 1e-9;
+    apply("raw", r);
+    apply("cooked", c);
+    apply("fried", Math.round(f));
+    ch.fried = Math.round(ch.fried || 0);
+    if (moved) Toast.info("Otra caja cambió el inventario mientras editabas: se sumó tu ajuste a lo actual");
+    this._chOpen = null;
     this.hideModal("chickenModal");
     this.saveState();
     this.render();
     this.logActivity(
-      `Inventario: ${Utils.formatChickens(r)} crudos, ${Utils.formatChickens(c)} asados, ${Math.round(f)} piezas fritas`,
+      `Inventario: ${Utils.formatChickens(ch.raw)} crudos, ${Utils.formatChickens(ch.cooked)} asados, ${Math.round(ch.fried)} piezas fritas`,
     );
     Toast.success("Actualizado");
   },
