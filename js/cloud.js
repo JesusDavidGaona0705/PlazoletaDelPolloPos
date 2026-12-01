@@ -3,6 +3,7 @@ const Cloud = (() => {
     "products",
     "sales",
     "pendingSales",
+    "abonos",
     "expenses",
     "clients",
     "usageHistory",
@@ -28,6 +29,7 @@ const Cloud = (() => {
   const EMP_NODES = [
     "sales",
     "pendingSales",
+    "abonos",
     "clients",
     "stock",
     "cnt",
@@ -71,6 +73,11 @@ const Cloud = (() => {
     } catch (e) {
       return false;
     }
+  };
+  const LSdel = (k) => {
+    try {
+      localStorage.removeItem(k);
+    } catch (e) {}
   };
 
   let app = null,
@@ -357,6 +364,7 @@ const Cloud = (() => {
     products: "productos",
     sales: "ventas",
     pendingSales: "pendientes",
+    abonos: "abonos",
     clients: "clientes",
     openOrders: "mesas",
     orderItems: "pedidos de mesa",
@@ -387,6 +395,29 @@ const Cloud = (() => {
       if (e.clientId != null && !SAFE_ID.test(String(e.clientId)))
         e.clientId = null;
       (e.items || []).forEach((i) => delete i.image);
+      if (e.invoiceName != null) e.invoiceName = String(e.invoiceName).slice(0, 40);
+      e.abonado = Math.max(0, +e.abonado || 0);
+    }
+    if (c === "abonos") {
+      if (e.clientId != null && !SAFE_ID.test(String(e.clientId))) e.clientId = null;
+      e.monto = Math.max(0, +e.monto || 0);
+      if (!e.monto) return null;
+      if (!["efectivo", "transferencia", "mixto"].includes(e.paymentMethod))
+        e.paymentMethod = "efectivo";
+      e.mixtoEfectivo = Math.max(0, +e.mixtoEfectivo || 0);
+      e.timestamp = +e.timestamp || 0;
+      e.user = String(e.user || "").slice(0, 40);
+      e.clientName = String(e.clientName || "").slice(0, 60);
+      e.saleIds = (Array.isArray(e.saleIds) ? e.saleIds : [])
+        .filter((x) => SAFE_ID.test(String(x)))
+        .map(String);
+      e.applied = (Array.isArray(e.applied) ? e.applied : [])
+        .filter((x) => x && SAFE_ID.test(String(x.id)))
+        .map((x) => ({ id: String(x.id), m: +x.m || 0 }));
+    }
+    if (c === "products" && e.subgroup != null) {
+      e.subgroup = String(e.subgroup).trim().slice(0, 30);
+      if (!e.subgroup) delete e.subgroup;
     }
     if (c === "orderItems") {
       if (!SAFE_ID.test(String(e.orderId || ""))) return null;
@@ -941,25 +972,32 @@ const Cloud = (() => {
     clearTimeout(pushT);
     clearTimeout(pullT);
   }
+  /* «accounts» y mi ficha en «staff» se leen a la vez (antes una esperaba a la otra) */
   async function readStaff() {
     if (!user || !ref) return;
-    try {
-      const f = await withTimeout(ref.child("accounts").once("value"), 7000);
-      if (f.val() === true) {
-        accountsCloud = true;
-        LSset("pos_accounts", "1");
-      }
-      staffKnown = true;
-      if (emailUser()) {
-        const m = await withTimeout(
-          ref.child("staff/" + user.uid).once("value"),
-          7000,
+    /* Cada lectura aparte: si falla o tarda (sin internet) queda null = «no se pudo confirmar».
+       staffKnown solo es true cuando la nube SÍ respondió (aunque la respuesta sea «no existe»). */
+    const quiet = (fn) => {
+      try {
+        return withTimeout(fn(), 7000).then(
+          (s) => s,
+          () => null,
         );
-        me = m.val();
+      } catch (e) {
+        return Promise.resolve(null);
       }
-    } catch (e) {
-      staffKnown = false;
+    };
+    const mail = emailUser();
+    const [f, m] = await Promise.all([
+      quiet(() => ref.child("accounts").once("value")),
+      mail ? quiet(() => ref.child("staff/" + user.uid).once("value")) : null,
+    ]);
+    if (f && f.val() === true) {
+      accountsCloud = true;
+      LSset("pos_accounts", "1");
     }
+    staffKnown = mail ? !!m : !!f;
+    if (mail && m) me = m.val();
   }
   /* Cuenta elegida en esta pestaña: Firebase recuerda la última sesión, pero la app no entra
      sola con ella; la persona elige «Continuar como …» o entra con otra cuenta. */
@@ -978,20 +1016,99 @@ const Cloud = (() => {
       else sessionStorage.setItem(k, v);
     } catch (e) {}
   };
+  /* ¿La app corre instalada (pantalla completa)? */
+  function standalone() {
+    try {
+      return (
+        (window.matchMedia && matchMedia("(display-mode: standalone)").matches) ||
+        window.navigator.standalone === true
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+  const keepFlag = () => LS("pos_keep_session") === "1";
+  /* La elección de cuenta se guarda en el dispositivo (localStorage) en la app instalada o si la
+     persona marcó «Mantener sesión en este dispositivo»; si no, solo vale para esta pestaña. */
+  const persistent = () => standalone() || keepFlag();
+  const SESSION_KEY = "pos_session";
   function isChosen() {
     return !!(
       user &&
-      (chosenUid === user.uid || SS("pos_chosen_uid") === user.uid)
+      (chosenUid === user.uid ||
+        SS("pos_chosen_uid") === user.uid ||
+        (persistent() && LS("pos_chosen_uid") === user.uid))
     );
   }
   function markChosen() {
     if (!user) return;
     chosenUid = user.uid;
     SSset("pos_chosen_uid", user.uid);
+    if (persistent()) LSset("pos_chosen_uid", user.uid);
   }
+  /* Cerrar sesión (o elegir otra cuenta) borra todo lo recordado */
   function clearChosen() {
     chosenUid = null;
     SSset("pos_chosen_uid", null);
+    LSdel("pos_chosen_uid");
+    LSdel(SESSION_KEY);
+  }
+  /* Rol de la última vez: permite abrir la app al instante y confirmarlo por detrás */
+  function saveSessionCache(role) {
+    if (!persistent() || !user || !user.email) return;
+    LSset(
+      SESSION_KEY,
+      JSON.stringify({ u: user.uid, r: role, e: user.email, n: (me && me.n) || "", s: storeId }),
+    );
+  }
+  function readSessionCache() {
+    try {
+      const o = JSON.parse(LS(SESSION_KEY) || "null");
+      if (
+        o &&
+        o.u &&
+        (o.r === "admin" || o.r === "employee") &&
+        o.s === storeId &&
+        persistent() &&
+        accountsFlag() &&
+        LS("pos_chosen_uid") === o.u
+      )
+        return o;
+    } catch (e) {}
+    return null;
+  }
+  /* true mientras se entró con el rol guardado y aún no se confirmó con la nube */
+  let provisional = false,
+    provisionalRole = null,
+    provisionalUid = null,
+    authSettled = false; /* Firebase Auth ya dijo quién es (con usuario o sin él) */
+  function optimisticEntry() {
+    const c = readSessionCache();
+    if (!c || !app || app.currentRole) return;
+    provisional = true;
+    provisionalRole = c.r;
+    provisionalUid = c.u;
+    app.loginFromCloud(c.r, c.e, c.n);
+  }
+  function syncKeepUI() {
+    const row = $("accKeepRow"),
+      cb = $("accKeep");
+    if (!row || !cb) return;
+    if (standalone()) {
+      row.style.display = "none"; /* en la app instalada siempre se mantiene */
+      return;
+    }
+    cb.checked = keepFlag();
+    if (!cb.dataset.bound) {
+      cb.dataset.bound = "1";
+      cb.addEventListener("change", () => {
+        LSset("pos_keep_session", cb.checked ? "1" : "0");
+        if (!cb.checked) {
+          LSdel("pos_chosen_uid");
+          LSdel(SESSION_KEY);
+        }
+      });
+    }
   }
   function knownEmails() {
     try {
@@ -1021,15 +1138,36 @@ const Cloud = (() => {
     app.setAccountsMode(acc);
     if (!acc) {
       denied.clear();
+      /* Se había entrado con el rol guardado y ya no se usan cuentas: se cierra ese acceso */
+      if (provisional && app.currentRole) app.forceLogout();
+      provisional = false;
       ensureDb();
       return;
     }
     if (!emailUser()) {
+      /* Entrada rápida y Firebase Auth aún no responde (sin internet o lento): no se sabe si la
+         sesión sigue vigente, así que se conserva el rol guardado y no se sincroniza todavía.
+         Cuando Auth responda, onUser vuelve a pasar por aquí. */
+      if (provisional && app.currentRole && !authSettled) {
+        stopDb();
+        setStatus("offline", "Sin conexión: trabajando con tu sesión guardada.");
+        return;
+      }
       stopDb();
       setStatus("paused", "Inicia sesión con tu cuenta para sincronizar.");
+      if (provisional && app.currentRole && typeof Toast !== "undefined")
+        Toast.warning("Tu sesión ya no es válida: vuelve a entrar");
+      provisional = false;
+      LSdel(SESSION_KEY);
       if (app.currentRole) app.forceLogout();
       if (app.showSessionOffer) app.showSessionOffer(null);
       return;
+    }
+    /* Firebase tiene a otra persona distinta de la guardada: se cierra el acceso rápido */
+    if (provisional && provisionalUid && user.uid !== provisionalUid) {
+      provisional = false;
+      LSdel(SESSION_KEY);
+      if (app.currentRole) app.forceLogout();
     }
     if (!isChosen()) {
       if (expectLogin) {
@@ -1038,14 +1176,21 @@ const Cloud = (() => {
       } else {
         stopDb();
         setStatus("paused", "Elige con qué cuenta entrar.");
+        provisional = false;
         if (app.currentRole) app.forceLogout();
         if (app.showSessionOffer) app.showSessionOffer(user.email);
         return;
       }
     }
     if (app.showSessionOffer) app.showSessionOffer(null);
-    const r = myRole();
+    let r = myRole();
+    /* Entrada rápida con el rol guardado: si la nube no se pudo consultar (sin internet, error de
+       red, tiempo agotado) se mantiene el rol guardado, también administrador. Solo cuando la nube
+       RESPONDE (staffKnown) y dice otra cosa se cambia o se cierra el acceso. */
+    if (provisional && !staffKnown && provisionalRole) r = provisionalRole;
     if (!r) {
+      provisional = false;
+      if (app.currentRole) app.forceLogout();
       if (staffKnown) {
         const uid = user.uid,
           mail = user.email;
@@ -1067,7 +1212,14 @@ const Cloud = (() => {
       return;
     }
     if (r) {
-      LSset("pos_role_" + user.uid, r);
+      if (staffKnown) {
+        LSset("pos_role_" + user.uid, r);
+        saveSessionCache(r);
+      }
+      const was = app.currentRole;
+      if (provisional && staffKnown && was === "admin" && r !== "admin" && typeof Toast !== "undefined")
+        Toast.warning("Tu cuenta ya no es de administrador: entraste como empleado");
+      if (staffKnown) provisional = false;
       rememberEmail(user.email);
       denied.clear();
       ensureDb();
@@ -1084,6 +1236,7 @@ const Cloud = (() => {
   }
   function onUser(u) {
     user = u;
+    authSettled = true;
     if (!booted) return;
     readStaff().then(gate);
   }
@@ -1091,6 +1244,7 @@ const Cloud = (() => {
     return withTimeout(
       new Promise((res) => {
         const off = auth.onAuthStateChanged((u) => {
+          authSettled = true;
           off();
           res(u);
         });
@@ -1098,14 +1252,23 @@ const Cloud = (() => {
       6000,
     ).catch(() => auth.currentUser);
   }
+  /* El SDK empieza a bajar apenas carga este archivo (no espera a que la app termine de armarse) */
+  let sdkP = null;
+  const ensureSdk = () => sdkP || (sdkP = loadSdk());
+  ensureSdk().catch(() => {});
   async function start(a) {
     app = a;
     shadow = loadShadow();
     setStatus("connecting");
+    syncKeepUI();
+    /* Con sesión guardada se abre la app ya, con el rol de la última vez; la nube lo confirma después */
+    Promise.resolve().then(optimisticEntry);
     try {
-      await loadSdk();
+      await ensureSdk();
     } catch (e) {
-      app.setAccountsMode(false);
+      /* Sin SDK no se puede confirmar nada: se conserva el rol guardado (admin o empleado) y se
+         trabaja sin sincronizar; en la próxima apertura con internet se confirma. */
+      if (!(provisional && app.currentRole)) app.setAccountsMode(false);
       setStatus(
         "local",
         "No se pudo cargar Firebase (" +
@@ -1279,6 +1442,7 @@ const Cloud = (() => {
     }
   }
   async function signOut() {
+    clearChosen();
     try {
       if (auth) await auth.signOut();
     } catch (e) {}
@@ -1566,14 +1730,15 @@ const Cloud = (() => {
         ".validate": "newData.hasChildren(['e','t'])",
       },
     };
-    /* Empleados: crean ventas y clientes pero no los modifican ni borran (eso es del admin, igual que en la app).
+    /* Empleados: crean ventas, abonos y clientes pero no los modifican ni borran (eso es del admin, igual que en la app).
        Pendientes y bitácora: crear y borrar (cobrar un fiado lo mueve a ventas; la bitácora recorta lo viejo). */
     const only = (cond) => ({
       ".read": S,
       $id: { ".write": "(" + A + ") || (" + S + " && " + cond + ")" },
     });
     EMP_NODES.forEach((n) => {
-      if (n === "sales" || n === "clients") node[n] = only("!data.exists()");
+      /* Ventas, clientes y abonos: el empleado solo crea; corregir o borrar es del administrador */
+      if (n === "sales" || n === "clients" || n === "abonos") node[n] = only("!data.exists()");
       else if (n === "pendingSales" || n === "activityLog")
         node[n] = only("(!data.exists() || !newData.exists())");
       else node[n] = { ".read": S, ".write": S };
@@ -1874,6 +2039,7 @@ const Cloud = (() => {
       app.persistLocal();
       LSset("pos_store_code", c);
       Toast.success("Código guardado. Recargando…");
+      app.allowUnload();
       setTimeout(() => location.reload(), 600);
     };
     document.getElementById("adminPassword").value = "";
@@ -1884,7 +2050,10 @@ const Cloud = (() => {
   }
   function retry() {
     if (!ref || readDenied.size) {
-      if (app) app.persistLocal();
+      if (app) {
+        app.persistLocal();
+        app.allowUnload();
+      }
       location.reload();
       return;
     }
@@ -1947,6 +2116,7 @@ const Cloud = (() => {
     rulesText,
     reserveInvoice,
     deviceTag,
+    keepSession: keepFlag,
     now: () => Date.now() + offset,
     offset: () => offset,
     accountsFlag,

@@ -339,7 +339,7 @@ Object.assign(POSApp.prototype, {
     const c = document.getElementById("mermasHistoryList");
     if (!this.state.mermas || this.state.mermas.length === 0) {
       c.innerHTML = `<div class="empty-state">
-          <i class="fas fa-exclamation-triangle"></i><p>Sin mermas</p>
+          <i class="ic ic-triangle-alert"></i><p>Sin mermas</p>
         </div>`;
       return;
     }
@@ -365,7 +365,7 @@ Object.assign(POSApp.prototype, {
     const c = document.getElementById("usageHistoryList");
     if (!this.state.usageHistory || this.state.usageHistory.length === 0) {
       c.innerHTML =
-        '<div class="empty-state"><i class="fas fa-history"></i><p>Sin registros</p></div>';
+        '<div class="empty-state"><i class="ic ic-history"></i><p>Sin registros</p></div>';
       return;
     }
     c.innerHTML = this.state.usageHistory

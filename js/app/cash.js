@@ -50,24 +50,67 @@ Object.assign(POSApp.prototype, {
     Toast.success("Gasto registrado");
   },
 
+  /* Efectivo y transferencias del día: ventas cobradas + abonos a deudas. Lo ya abonado no se
+     vuelve a contar cuando después se cobra el saldo de la factura (ver saleCash). */
+  dayTotals() {
+    const S = this.state;
+    const sum = (list, f) => (list || []).reduce((t, x) => t + f(x), 0);
+    const salesCash = sum(S.sales, (s) => this.saleCash(s));
+    const salesTransfer = sum(S.sales, (s) => this.saleTransfer(s));
+    const abonosCash = sum(S.abonos, (a) => this.abonoCash(a));
+    const abonosTransfer = sum(S.abonos, (a) => this.abonoTransfer(a));
+    const efectivo = salesCash + abonosCash;
+    const transferencia = salesTransfer + abonosTransfer;
+    const gastos = sum(S.expenses, (e) => e.amount);
+    return {
+      salesCash,
+      salesTransfer,
+      abonosCash,
+      abonosTransfer,
+      efectivo,
+      transferencia,
+      ventas: efectivo + transferencia,
+      gastos,
+      esperado: efectivo - gastos + (S.cashFund || 0),
+    };
+  },
+
+  /* Abonos del día en la lista de Caja */
+  renderAbonos() {
+    const c = document.getElementById("abonosList");
+    if (!c) return;
+    const list = (this.state.abonos || [])
+      .slice()
+      .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    if (!list.length) {
+      c.innerHTML =
+        '<div class="empty-state"><i class="ic ic-coins"></i><p>Sin abonos hoy</p></div>';
+      return;
+    }
+    const metodo = { efectivo: "Efectivo", transferencia: "Transferencia", mixto: "Mixto" };
+    c.innerHTML = list
+      .map((a) => {
+        const cl = (this.state.clients || []).find((x) => x.id === a.clientId);
+        const name = (cl && cl.name) || a.clientName || "Cliente";
+        return `<div class="sale-item"><div class="sale-info"><div class="sale-id">${Utils.sanitizeInput(name)}</div><div class="sale-details">${Utils.formatDate(a.timestamp)} · ${metodo[a.paymentMethod] || "Efectivo"}${a.user ? " · " + Utils.sanitizeInput(a.user) : ""}</div></div><div class="sale-amount">${Utils.formatCurrency(a.monto)}</div></div>`;
+      })
+      .join("");
+  },
+
   updateArqueoPreview() {
-    const physical =
-      Utils.parseFormattedNumber(
-        document.getElementById("cashCountPhysical").value,
-      ) || 0;
-    const totalEfectivo = this.state.sales.reduce(
-      (t, s) => t + this.saleCash(s),
-      0,
-    );
-    const totalGastos = this.state.expenses.reduce((t, e) => t + e.amount, 0);
-    const expected = totalEfectivo - totalGastos + this.state.cashFund;
-    const diff = physical - expected;
-    document.getElementById("cashExpectedArqueo").textContent =
-      Utils.formatCurrency(expected);
-    document.getElementById("cashDifference").textContent =
-      Utils.formatCurrency(diff);
-    document.getElementById("cashDifference").style.color =
-      diff === 0
+    const input = document.getElementById("cashCountPhysical");
+    const out = document.getElementById("cashDifference");
+    const exp = document.getElementById("cashExpectedArqueo");
+    if (!input || !out || !exp) return;
+    const raw = input.value.trim();
+    const expected = this.dayTotals().esperado;
+    /* Sin conteo escrito no hay diferencia que mostrar (y menos en rojo) */
+    const diff = raw ? Utils.parseFormattedNumber(raw) - expected : 0;
+    exp.textContent = Utils.formatCurrency(expected);
+    out.textContent = Utils.formatCurrency(diff);
+    out.style.color = !raw
+      ? ""
+      : diff === 0
         ? "var(--success)"
         : diff > 0
           ? "var(--info)"
@@ -77,17 +120,12 @@ Object.assign(POSApp.prototype, {
   registerArqueo() {
     const raw = document.getElementById("cashCountPhysical").value.trim();
     if (!raw) {
-      Toast.error("Escribe cuánto dinero hay en la caja (conteo físico)");
+      Toast.error("Escribe cuánto efectivo contaste en la caja");
       document.getElementById("cashCountPhysical").focus();
       return;
     }
     const physical = Utils.parseFormattedNumber(raw);
-    const totalEfectivo = this.state.sales.reduce(
-      (t, s) => t + this.saleCash(s),
-      0,
-    );
-    const totalGastos = this.state.expenses.reduce((t, e) => t + e.amount, 0);
-    const expected = totalEfectivo - totalGastos + this.state.cashFund;
+    const expected = this.dayTotals().esperado;
     const diff = physical - expected;
     this.state.arqueos.push({
       id: Utils.generateId(),
@@ -100,6 +138,7 @@ Object.assign(POSApp.prototype, {
     document.getElementById("cashCountPhysical").value = "";
     this.saveState();
     this.render();
+    this.updateArqueoPreview();
     this.logActivity(
       `Arqueo: ${Utils.formatCurrency(physical)}, diff ${Utils.formatCurrency(diff)}`,
     );
@@ -168,6 +207,7 @@ Object.assign(POSApp.prototype, {
       date: Utils.localDate(),
       sales: this.state.sales,
       expenses: this.state.expenses,
+      abonos: this.state.abonos || [],
       chickens: this.state.chickens,
       usageHistory: this.state.usageHistory,
       mermas: this.state.mermas,
@@ -187,6 +227,7 @@ Object.assign(POSApp.prototype, {
     Storage_set("archives", archives.slice(-60));
     Cloud.pushArchive(archive);
     this.state.sales = [];
+    this.state.abonos = [];
     this.state.expenses = [];
     this.state.mermas = [];
     this.state.stockHistory = this.state.stockHistory.filter(
@@ -204,8 +245,8 @@ Object.assign(POSApp.prototype, {
     document.getElementById("resetPassword").value = "";
     this.saveState();
     this.render();
-    this.logActivity("Día reseteado");
-    Toast.success("Nuevo día iniciado · fondo de caja en $0");
+    this.logActivity("Día cerrado");
+    Toast.success("Día cerrado · fondo de caja en $0");
   },
 
   /* Categorías de gasto: salen de los botones del formulario para no repetirlas */
@@ -219,7 +260,7 @@ Object.assign(POSApp.prototype, {
     const c = document.getElementById("expensesList");
     if (this.state.expenses.length === 0) {
       c.innerHTML =
-        '<div class="empty-state"><i class="fas fa-receipt"></i><p>Sin gastos</p></div>';
+        '<div class="empty-state"><i class="ic ic-receipt"></i><p>Sin gastos</p></div>';
       return;
     }
     const admin = this.currentRole === "admin";
@@ -228,7 +269,7 @@ Object.assign(POSApp.prototype, {
       .reverse()
       .map(
         (e) =>
-          `<div class="sale-item"><div class="sale-info"><div class="sale-id">${Utils.sanitizeInput(String(e.category || "").toUpperCase())}</div><div class="sale-details">${Utils.formatDate(e.timestamp)}${e.detail ? ` - ${Utils.sanitizeInput(e.detail)}` : ""}${e.editedAt ? " · editado" : ""}</div></div><div class="sale-amount">${Utils.formatCurrency(e.amount)}</div>${admin ? `<div class="row-actions"><button class="icon-btn" onclick="app.editExpense('${e.id}')" title="Editar gasto" aria-label="Editar gasto"><i class="fas fa-edit"></i></button><button class="icon-btn danger" onclick="app.deleteExpense('${e.id}')" title="Eliminar gasto" aria-label="Eliminar gasto"><i class="fas fa-trash"></i></button></div>` : ""}</div>`,
+          `<div class="sale-item"><div class="sale-info"><div class="sale-id">${Utils.sanitizeInput(String(e.category || "").toUpperCase())}</div><div class="sale-details">${Utils.formatDate(e.timestamp)}${e.detail ? ` - ${Utils.sanitizeInput(e.detail)}` : ""}${e.editedAt ? " · editado" : ""}</div></div><div class="sale-amount">${Utils.formatCurrency(e.amount)}</div>${admin ? `<div class="row-actions"><button class="icon-btn" onclick="app.editExpense('${e.id}')" title="Editar gasto" aria-label="Editar gasto"><i class="ic ic-pencil"></i></button><button class="icon-btn danger" onclick="app.deleteExpense('${e.id}')" title="Eliminar gasto" aria-label="Eliminar gasto"><i class="ic ic-trash-2"></i></button></div>` : ""}</div>`,
       )
       .join("");
   },
@@ -309,7 +350,7 @@ Object.assign(POSApp.prototype, {
     const c = document.getElementById("arqueosHistoryList");
     if (!this.state.arqueos || this.state.arqueos.length === 0) {
       c.innerHTML =
-        '<div class="empty-state"><i class="fas fa-search"></i><p>Sin arqueos</p></div>';
+        '<div class="empty-state"><i class="ic ic-scale"></i><p>Sin arqueos</p></div>';
       return;
     }
     const day = (ts) => new Date(ts || 0).toLocaleDateString("en-CA");
@@ -318,7 +359,7 @@ Object.assign(POSApp.prototype, {
       `<div class="sale-item">
         <div class="sale-info">
           <div class="sale-id">Arqueo</div>
-          <div class="sale-details">${Utils.formatDate(a.timestamp)} - Físico: ${Utils.formatCurrency(a.physical)} · Esperado: ${Utils.formatCurrency(a.expected || 0)}</div>
+          <div class="sale-details">${Utils.formatDate(a.timestamp)} · Contado: ${Utils.formatCurrency(a.physical)} · Esperado: ${Utils.formatCurrency(a.expected || 0)}</div>
         </div>
         <div class="sale-amount" style="color:${a.difference === 0 ? "var(--success)" : a.difference > 0 ? "var(--info)" : "var(--danger)"}">${a.difference === 0 ? '<i class="ic ic-circle-check"></i>' : a.difference > 0 ? `+${Utils.formatCurrency(a.difference)}` : Utils.formatCurrency(a.difference)}</div>
       </div>`;

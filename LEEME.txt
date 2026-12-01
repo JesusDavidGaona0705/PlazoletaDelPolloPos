@@ -1,4 +1,4 @@
-LA PLAZOLETA DEL POLLO - POS  (versión 2.7.0)
+LA PLAZOLETA DEL POLLO - POS  (versión 2.8.0)
 =============================================
 
 CONTENIDO DE ESTA CARPETA
@@ -224,3 +224,46 @@ CAMBIOS 2.7.0 (factura en una hoja, vista previa del enlace y varias cajas)
   - REGLAS DE FIREBASE NUEVAS: pega firebase-reglas-2-con-cuentas.json en Firebase → Realtime Database
     → Reglas → Publicar. Los empleados ya no pueden modificar ni borrar ventas ni clientes (solo
     crearlos); cobrar un fiado y las mesas siguen funcionando. Hasta que las pegues todo sigue como antes.
+
+CAMBIOS 2.8.0 (cobro, deudas con abonos, sesión y salida)
+  - Errores visibles: el título de la mesa ya no muestra código; el botón «Enviar a …» recorta los
+    nombres largos con «…» sin cortar el icono; «Cuenta» y «Comanda» se imprimen con el estilo de la
+    factura (Geist, blanco y negro, 80 mm); Pendientes sin estilos viejos (Editar solo para el admin).
+  - Celular: el resaltado amarillo de la barra inferior se oculta en pantallas que no están en la barra;
+    las tarjetas de producto son compactas (3 por fila); «Freír» queda junto al título del broaster;
+    los chips de asados y crudos van en una línea.
+  - Caja: «Diferencia $ 0» ya no sale en rojo; icono de balanza en Arqueos; textos más claros
+    («Efectivo esperado», «Cerrar el día», «Gestión de productos»). El botón de pausar un producto
+    ahora dice «Pausar» / «Activar». Los iconos que faltaban pasaron a Lucide (más ic-scale, ic-camera,
+    ic-pause, ic-play en vendor/lucide/icons.css).
+  - Cobrar: campo opcional «Nombre en la factura» (no crea cliente; se imprime en la factura). El cliente
+    ahora se busca escribiendo nombre o teléfono. El fiado sigue pidiendo cliente con teléfono de 10 dígitos.
+  - Pendientes agrupados por cliente: una tarjeta por persona con lo que debe; al tocarla salen sus
+    facturas (Cobrar en cada una) y el botón «Abonar».
+  - ABONOS: pago parcial de una deuda. Se aplica primero a la factura más vieja; la que llega a saldo 0
+    pasa a pagada; las parciales muestran su saldo. El abono suma a la caja del día según el método
+    (efectivo / transferencia / mixto) y al cobrar después el saldo solo se cuenta lo que faltaba (no se
+    duplica). Al cerrar el día los abonos se archivan con las ventas. Solo el administrador abona.
+    REGLAS DE FIREBASE NUEVAS: pega firebase-reglas-2-con-cuentas.json (sección «abonos»). Sin ellas la app
+    sigue funcionando en cada equipo y avisa en la ventana de nube; los abonos no se comparten.
+  - Salir: al cerrar o recargar con un pedido, mesa en edición o ventana abierta, el navegador avisa. En
+    celular o app instalada, «atrás» cierra primero la ventana abierta y, si no hay ninguna, pregunta
+    «¿Salir de la app?».
+  - Mantener sesión: la app instalada (o con «Mantener sesión en este dispositivo» marcado) ya no pregunta
+    la cuenta cada vez. Cerrar sesión lo borra.
+  - Arranque más rápido: Firebase se descarga desde el inicio, las cuentas se consultan a la vez y la app
+    abre al instante con el rol de la última vez; se confirma por detrás. Con o sin internet, si la última
+    sesión era de administrador sigues como administrador: solo si la nube responde y dice que ya no lo
+    eres pasas a empleado, y si responde que te quitaron el acceso (o entró otra cuenta) se cierra. Sin
+    conexión no se sincroniza ni se escribe en la nube hasta poder confirmar la sesión.
+  - Subgrupos: campo opcional «Subgrupo» en el producto (por ejemplo «Personales» y «Para compartir» en
+    Bebidas). En Vender salen con su subtítulo dentro de la categoría; los que no tienen, primero y sin título.
+
+IMPRESIÓN DIRECTA (sin ventana de diálogo)
+  La página web no puede saltarse el diálogo de impresión; solo Chrome lo hace con --kiosk-printing.
+  1. En Windows deja la POS-80 como impresora PREDETERMINADA (Configuración -> Impresoras y escáneres).
+  2. Ejecuta crear-accesos-directos.ps1 (clic derecho -> «Ejecutar con PowerShell»). Crea en el escritorio:
+       «POS (impresión directa)»  Chrome con --kiosk-printing y la POS como aplicación.
+       «POS (con diálogo)»        Chrome normal, con el diálogo de siempre.
+  3. El acceso de impresión directa usa un perfil de Chrome propio (si no, Chrome ignora la opción cuando ya
+     está abierto): la primera vez hay que iniciar sesión. Con él, la factura sale directo a la POS-80.

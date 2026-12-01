@@ -315,13 +315,17 @@ Object.assign(POSApp.prototype, {
           this.orderLabel(o);
     }
     const txt = o ? `Enviar a ${this.orderLabel(o)}` : "Mesa";
-    document
-      .querySelectorAll(".table-send-label")
-      .forEach((el) => (el.textContent = txt));
+    document.querySelectorAll(".table-send-label").forEach((el) => {
+      el.textContent = txt;
+      const b = el.closest("button");
+      if (b) b.title = o ? txt : "Enviar el pedido a una mesa";
+    });
     /* En la barra inferior solo cabe el nombre corto */
-    document
-      .querySelectorAll(".table-send-short")
-      .forEach((el) => (el.textContent = o ? this.orderLabel(o) : "Mesa"));
+    document.querySelectorAll(".table-send-short").forEach((el) => {
+      el.textContent = o ? this.orderLabel(o) : "Mesa";
+      const b = el.closest("button");
+      if (b) b.title = o ? txt : "Enviar el pedido a una mesa";
+    });
     document
       .querySelectorAll(".table-send-btn")
       .forEach((el) => el.classList.toggle("targeting", !!o));
@@ -422,8 +426,9 @@ Object.assign(POSApp.prototype, {
     }
     const groups = (this._groups = this.orderGroups(o.id));
     const split = this._split;
-    document.getElementById("tableDetailTitle").textContent =
-      `${o.table ? '<i class="ic ic-utensils"></i>' : '<i class="ic ic-user"></i>'} ${this.orderLabel(o)}`;
+    /* innerHTML con el nombre ya saneado: antes textContent mostraba la etiqueta <i> como texto */
+    document.getElementById("tableDetailTitle").innerHTML =
+      `${o.table ? '<i class="ic ic-utensils"></i>' : '<i class="ic ic-user"></i>'} ${Utils.sanitizeInput(this.orderLabel(o))}`;
     document.getElementById("tableDetailMeta").textContent =
       `Abierta hace ${this.minutesAgo(o.openedAt)}${o.by ? " · " + o.by : ""}`;
     const rows = groups.map((g, k) => {
@@ -455,12 +460,12 @@ Object.assign(POSApp.prototype, {
     document.getElementById("tableSplitTotal").textContent =
       Utils.formatCurrency(splitTotal);
     document.getElementById("tableSplitBtn").innerHTML = split
-      ? '<i class="fas fa-times"></i> No dividir'
-      : '<i class="fas fa-cut"></i> Dividir';
+      ? '<i class="ic ic-x"></i> No dividir'
+      : '<i class="ic ic-scissors"></i> Dividir';
     const pay = document.getElementById("tablePayBtn");
     pay.innerHTML = split
-      ? `<i class="fas fa-credit-card"></i> Cobrar selección`
-      : `<i class="fas fa-credit-card"></i> Cobrar todo`;
+      ? `<i class="ic ic-credit-card"></i> Cobrar selección`
+      : `<i class="ic ic-credit-card"></i> Cobrar todo`;
     pay.disabled = split ? splitTotal <= 0 : groups.length === 0;
     document.getElementById("tableSplitHint").style.display = split
       ? "block"
@@ -717,45 +722,66 @@ Object.assign(POSApp.prototype, {
   },
 
   /* ---------- impresiones: comanda de cocina y cuenta previa ---------- */
+  /* Mismo estilo que la factura: Geist, solo blanco y negro y el ancho real del papel.
+     El bloque lleva la clase .rcpt para que printHtml mida el alto exacto de la página. */
   buildTicketHTML({ title, big, meta, rows, total, note, foot, logo }) {
     const e = (v) => Utils.sanitizeInput(String(v == null ? "" : v));
     const c = this.getReceiptCfg();
-    const width = c.paper === 58 ? 48 : 72;
+    const narrow = c.paper === 58;
+    const W = narrow ? "48mm" : "72mm";
+    const pad = narrow ? "1mm 2mm 3mm" : "1mm 3mm 3mm";
     const css = `
-      @page{margin:0}*{box-sizing:border-box}
-      html,body{margin:0;padding:0;background:#fff}
-      body{font-family:"Courier New",Courier,monospace;color:#000;font-size:12px;line-height:1.25}
-      .rc{width:${width}mm;margin:0 auto;padding:${c.paper === 58 ? "1mm 2mm 3mm" : "1mm 3.5mm 3mm"}}
-      .lg img{display:block;width:55%;margin:0 auto 2mm}
-      .tt{text-align:center;font-weight:700;font-size:13px;letter-spacing:.15em}
-      .bg{text-align:center;font-weight:700;font-size:24px;margin:1mm 0}
-      .mt{display:flex;justify-content:space-between;font-size:11.5px;font-weight:700}
-      .sep{border:0;border-top:2px dashed #000;margin:5px 0}
-      .r{display:flex;gap:6px;margin:4px 0;font-weight:700}
-      .r .q{min-width:9mm;font-size:15px}
-      .r .n{flex:1;text-transform:uppercase;font-size:14px}
-      .r .p{white-space:nowrap}
-      .nt{border:2px solid #000;padding:4px 6px;margin:6px 0;font-weight:700;font-size:13px}
-      .tot{display:flex;justify-content:space-between;background:#000;color:#fff;font-weight:700;font-size:18px;padding:5px 8px;margin-top:6px}
-      .ft{text-align:center;font-size:11px;margin-top:6px}
-      .cut{height:4mm}`;
-    return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${e(title)}</title>
-      <style>${css}</style></head><body><div class="rc">
-      ${logo ? `<div class="lg"><img src="${RECEIPT_LOGO.print}" alt=""></div>` : ""}
-      <div class="tt">${e(title)}</div>
-      <div class="bg">${e(big)}</div>
-      <div class="mt">${meta.map((m) => `<span>${e(m)}</span>`).join("")}</div>
-      <hr class="sep">
+.rcpt{font-family:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;color:#000;font-size:12px;line-height:1.35;
+  width:${W};margin:0 auto;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rcpt *{box-sizing:border-box;margin:0;padding:0}
+.rcpt .mono{font-family:"Geist Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.rcpt .in{padding:${pad}}
+.rcpt .hd{text-align:center;padding:0 0 2mm}
+.rcpt .hd img{display:block;width:66%;margin:0 auto}
+.rcpt .kind{display:block;width:max-content;max-width:100%;margin:1mm auto 0;padding:3px 16px;border:2px solid #000;
+  font-weight:650;letter-spacing:.14em;font-size:13px;text-align:center}
+.rcpt .big{text-align:center;font-weight:700;font-size:26px;line-height:1.1;letter-spacing:-.02em;margin:2.5mm 0 1.5mm;overflow-wrap:anywhere}
+.rcpt .meta{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:11.5px;font-weight:550}
+.rcpt .meta span:last-child{text-align:right;overflow-wrap:anywhere}
+.rcpt hr{border:0;border-top:1px solid #000;margin:2mm 0}
+.rcpt hr.dash{border-top-style:dashed}
+.rcpt .r{display:flex;align-items:baseline;gap:6px;padding:3px 0}
+.rcpt .r .q{flex:none;min-width:9mm;font-size:15px;font-weight:700}
+.rcpt .r .n{flex:1;min-width:0;font-weight:650;font-size:14.5px;overflow-wrap:anywhere}
+.rcpt .r .p{flex:none;white-space:nowrap;font-weight:600}
+.rcpt .nt{border:2px solid #000;padding:5px 7px;margin:2.5mm 0 1mm;font-weight:650;font-size:13px;overflow-wrap:anywhere}
+.rcpt .nt small{display:block;font-size:10.5px;font-weight:550;letter-spacing:.12em}
+.rcpt .tot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2.5mm 0 1mm;padding:7px 9px;background:#000;color:#fff}
+.rcpt .tot span{font-weight:550;letter-spacing:.08em;font-size:11px}
+.rcpt .tot b{font-size:21px;font-weight:600}
+.rcpt .ft{text-align:center;margin-top:2mm;font-size:11px}
+.rcpt .cut{height:4mm}`;
+    const body = `<div class="rcpt"><div class="in">
+      ${logo ? `<div class="hd"><img src="${RECEIPT_LOGO.print}" alt=""></div>` : ""}
+      <div class="kind">${e(title)}</div>
+      <div class="big">${e(big)}</div>
+      <div class="meta">${meta
+        .filter((m) => m)
+        .map((m, i) => `<span${i === 0 ? ' class="mono"' : ""}>${e(m)}</span>`)
+        .join("")}</div>
+      <hr class="dash">
       ${rows
         .map(
           (r) =>
-            `<div class="r"><span class="q">${e(r.q)}</span><span class="n">${e(r.n)}</span>${r.p != null ? `<span class="p">${e(r.p)}</span>` : ""}</div>`,
+            `<div class="r"><span class="q mono">${e(r.q)}</span><span class="n">${e(r.n)}</span>${r.p != null ? `<span class="p mono">${e(r.p)}</span>` : ""}</div>`,
         )
         .join("")}
-      ${note ? `<div class="nt">NOTA: ${e(note)}</div>` : ""}
-      ${total != null ? `<div class="tot"><span>TOTAL</span><span>${e(total)}</span></div>` : ""}
-      ${foot ? `<div class="ft">${e(foot)}</div>` : ""}
-      <div class="cut"></div></div></body></html>`;
+      ${note ? `<div class="nt"><small>NOTA</small>${e(note)}</div>` : ""}
+      ${total != null ? `<div class="tot"><span>TOTAL</span><b class="mono">${e(total)}</b></div>` : ""}
+      ${foot ? `<hr><div class="ft">${e(foot)}</div>` : ""}
+      <div class="cut"></div>
+    </div></div>`;
+    return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${e(title)}</title>
+      <style>
+      ${this.receiptFontCSS()}
+      @page{margin:0}
+      html,body{margin:0;padding:0;background:#fff}
+      ${css}</style></head><body>${body}</body></html>`;
   },
 
   hhmm(ts) {

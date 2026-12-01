@@ -203,7 +203,7 @@ Object.assign(POSApp.prototype, {
     c.innerHTML = this.state.tempVariants
       .map(
         (v) =>
-          `<div class="variant-item"><span class="variant-ic">${Utils.iconHTML(v.emoji || "ic:utensils")}</span><div class="variant-item-info">${Utils.sanitizeInput(v.name)}</div><div class="variant-item-price">+${Utils.formatCurrency(v.price)}</div><button class="icon-btn danger" onclick="app.removeVariantFromForm('${v.id}')"><i class="fas fa-times"></i></button></div>`,
+          `<div class="variant-item"><span class="variant-ic">${Utils.iconHTML(v.emoji || "ic:utensils")}</span><div class="variant-item-info">${Utils.sanitizeInput(v.name)}</div><div class="variant-item-price">+${Utils.formatCurrency(v.price)}</div><button class="icon-btn danger" onclick="app.removeVariantFromForm('${v.id}')"><i class="ic ic-x"></i></button></div>`,
       )
       .join("");
   },
@@ -228,6 +228,10 @@ Object.assign(POSApp.prototype, {
       document.getElementById("productEmoji").value.trim() ||
       "ic:" + Utils.iconName(this.emojiOf({ category: cat }));
     const fav = document.getElementById("productFavorite").checked;
+    let sub = document.getElementById("productSubgroup").value.trim().replace(/\s+/g, " ").slice(0, 30);
+    /* Si ya existe con otras mayúsculas («personales» / «Personales») se usa la forma ya guardada */
+    const known = this.subgroupsOf(cat).find((s) => this.normText(s) === this.normText(sub));
+    if (known) sub = known;
     const act = document.getElementById("productActive").checked;
     const hv = document.getElementById("productHasVariants").checked;
     const isChicken = this.categoryKind(cat) !== "general";
@@ -257,6 +261,7 @@ Object.assign(POSApp.prototype, {
       active: act,
       variants: hv ? [...this.state.tempVariants] : [],
     };
+    if (sub) pd.subgroup = sub;
     if (isChicken)
       pd.chickenUnits =
         Number(document.getElementById("productChickenUnits").value) || 1;
@@ -295,6 +300,8 @@ Object.assign(POSApp.prototype, {
     this.fillCategorySelect(p.category);
     document.getElementById("editProductId").value = p.id;
     document.getElementById("productName").value = p.name;
+    document.getElementById("productSubgroup").value = p.subgroup || "";
+    this.fillSubgroupList(p.category);
     document.getElementById("productPrice").value = Utils.formatNumber(p.price);
     document.getElementById("productStock").value = Utils.formatNumber(p.stock);
     this._stockOpen = { id: p.id, v: p.stock || 0 };
@@ -324,7 +331,7 @@ Object.assign(POSApp.prototype, {
   },
 
   deleteProduct(id) {
-    if (!confirm("¿Eliminar?")) return;
+    if (!confirm("¿Eliminar este producto?")) return;
     this.state.products = this.state.products.filter((p) => p.id !== id);
     this.saveState();
     this.render();
@@ -338,13 +345,14 @@ Object.assign(POSApp.prototype, {
     p.active = !p.active;
     this.saveState();
     this.render();
-    this.logActivity(`${p.active ? "Activado" : "Desactivado"}: ${p.name}`);
-    Toast.success(p.active ? "Activado" : "Desactivado");
+    this.logActivity(`${p.active ? "Activado" : "Pausado"}: ${p.name}`);
+    Toast.success(p.active ? "Producto activado" : "Producto pausado: ya no sale en Vender");
   },
 
   resetProductForm() {
     document.getElementById("editProductId").value = "";
     document.getElementById("productName").value = "";
+    document.getElementById("productSubgroup").value = "";
     const cur = this.state.selectedManageCategory;
     this.fillCategorySelect(
       this.getCategories().some((c) => c.id === cur) ? cur : null,
@@ -353,6 +361,7 @@ Object.assign(POSApp.prototype, {
     document.getElementById("productStock").value = "";
     document.getElementById("productChickenUnits").value = "1";
     this.onProductCategoryChange();
+    this.fillSubgroupList(document.getElementById("productCategory").value);
     Utils.renderIconPicker("productIconPicker", "productEmoji", "");
     Utils.renderIconPicker("variantIconPicker", "variantEmoji", "");
     document.getElementById("productFavorite").checked = false;
@@ -411,6 +420,25 @@ Object.assign(POSApp.prototype, {
       });
   },
 
+  /* Subgrupos que ya existen en una categoría (se sugieren al escribir en el formulario) */
+  subgroupsOf(cat) {
+    const seen = new Map();
+    (this.state.products || []).forEach((p) => {
+      if (p.category !== cat || !p.subgroup) return;
+      const k = this.normText(p.subgroup);
+      if (!seen.has(k)) seen.set(k, String(p.subgroup));
+    });
+    return Array.from(seen.values()).sort((a, b) => a.localeCompare(b, "es"));
+  },
+
+  fillSubgroupList(cat) {
+    const dl = document.getElementById("productSubgroupList");
+    if (dl)
+      dl.innerHTML = this.subgroupsOf(cat)
+        .map((s) => `<option value="${Utils.sanitizeInput(s)}"></option>`)
+        .join("");
+  },
+
   emojiOf(p) {
     return (
       p.emoji ||
@@ -430,7 +458,7 @@ Object.assign(POSApp.prototype, {
           : this.state.products.filter((p) => p.category === cat);
     if (prods.length === 0) {
       c.innerHTML =
-        '<div class="empty-state"><i class="fas fa-box-open"></i><p>Sin productos</p></div>';
+        '<div class="empty-state"><i class="ic ic-package-open"></i><p>Sin productos</p></div>';
       return;
     }
     c.innerHTML = prods
@@ -445,6 +473,7 @@ Object.assign(POSApp.prototype, {
         const variants = p.hasVariants
           ? ` • ${Utils.formatNumber(p.variants.length)} var.`
           : "";
+        const sub = p.subgroup ? ` • ${Utils.sanitizeInput(p.subgroup)}` : "";
         const inactive =
           p.active === false
             ? '<span style="color:var(--danger);font-size:.65rem">(Inactivo)</span>'
@@ -458,19 +487,20 @@ Object.assign(POSApp.prototype, {
               ${Utils.sanitizeInput(p.name)} ${p.favorite ? '<i class="ic ic-star" style="color:#eab308"></i>' : ""} ${inactive}
             </div>
             <div class="product-manage-meta">
-              ${Utils.formatCurrency(p.price)}${portion}${variants}
+              ${Utils.formatCurrency(p.price)}${portion}${variants}${sub}
             </div>
           </div>
           <div style="display:flex;gap:.2rem">
-            <button class="icon-btn" onclick="app.toggleProductActive('${p.id}')"
-              title="${on ? "Desactivar" : "Activar"}" aria-label="${on ? "Desactivar producto" : "Activar producto"}">
-              <i class="fas fa-${on ? "pause" : "play"}"></i>
+            <button class="btn btn-outline btn-sm" onclick="app.toggleProductActive('${p.id}')"
+              title="${on ? "Pausar: deja de salir en Vender" : "Activar: vuelve a salir en Vender"}"
+              aria-label="${on ? "Pausar producto (deja de salir en Vender)" : "Activar producto (vuelve a salir en Vender)"}">
+              <i class="ic ic-${on ? "pause" : "play"}"></i> ${on ? "Pausar" : "Activar"}
             </button>
             <button class="icon-btn" onclick="app.editProduct('${p.id}')" title="Editar">
-              <i class="fas fa-edit"></i>
+              <i class="ic ic-pencil"></i>
             </button>
             <button class="icon-btn danger" onclick="app.deleteProduct('${p.id}')" title="Eliminar">
-              <i class="fas fa-trash"></i>
+              <i class="ic ic-trash-2"></i>
             </button>
           </div>
         </div>`;
@@ -487,7 +517,7 @@ Object.assign(POSApp.prototype, {
       c.innerHTML = `<div
             class="empty-state"
             style="grid-column:1/-1">
-          <i class="fas fa-box-open"></i><p>Sin inventario</p>
+          <i class="ic ic-package-open"></i><p>Sin inventario</p>
           </div>`;
       return;
     }
@@ -497,8 +527,8 @@ Object.assign(POSApp.prototype, {
         if (p.stock <= 0) sc = "out-of-stock";
         else if (p.stock <= 3) sc = "low-stock";
         return `<div class="inventory-item ${sc}"><div class="inventory-actions"><button class="icon-btn" onclick="app.editProduct('${p.id}')"
-          title="Editar"><i class="fas fa-edit"></i></button><button class="icon-btn danger"
-          onclick="app.deleteProduct('${p.id}')" title="Eliminar"><i class="fas fa-trash"></i></button></div>${
+          title="Editar"><i class="ic ic-pencil"></i></button><button class="icon-btn danger"
+          onclick="app.deleteProduct('${p.id}')" title="Eliminar"><i class="ic ic-trash-2"></i></button></div>${
             p.image
               ? `<img src="${p.image}"
           style="width:100%;height:65px;object-fit:cover;border-radius:var(--rs);margin-bottom:.4rem">`
@@ -528,7 +558,7 @@ Object.assign(POSApp.prototype, {
     const c = document.getElementById("stockHistoryList");
     if (!this.state.stockHistory || this.state.stockHistory.length === 0) {
       c.innerHTML =
-        '<div class="empty-state"><i class="fas fa-history"></i><p>Sin movimientos</p></div>';
+        '<div class="empty-state"><i class="ic ic-history"></i><p>Sin movimientos</p></div>';
       return;
     }
     c.innerHTML = this.state.stockHistory

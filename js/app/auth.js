@@ -217,14 +217,14 @@ Object.assign(POSApp.prototype, {
       '<span class="nav-badge" id="pendingBadge" style="display:none">0</span>';
     const items =
       this.currentRole === "employee"
-        ? item("home", "fas fa-home", "Inicio") +
-          item("sell", "fas fa-shopping-cart", "Vender")
-        : item("home", "fas fa-home", "Inicio") +
-          item("sell", "fas fa-shopping-cart", "Vender") +
-          item("cash", "fas fa-cash-register", "Caja", badge) +
-          item("products", "fas fa-utensils", "Productos") +
-          item("reports", "fas fa-chart-bar", "Reportes") +
-          item("clients", "fas fa-users", "Clientes", "", " nav-desktop-only");
+        ? item("home", "ic ic-house", "Inicio") +
+          item("sell", "ic ic-shopping-cart", "Vender")
+        : item("home", "ic ic-house", "Inicio") +
+          item("sell", "ic ic-shopping-cart", "Vender") +
+          item("cash", "ic ic-wallet", "Caja", badge) +
+          item("products", "ic ic-utensils", "Productos") +
+          item("reports", "ic ic-chart-column", "Reportes") +
+          item("clients", "ic ic-users", "Clientes", "", " nav-desktop-only");
     n.innerHTML = '<span class="nav-indicator" id="navIndicator"></span>' + items;
     n.querySelectorAll(".nav-item").forEach((i) =>
       i.addEventListener("click", () => this.showSection(i.dataset.section)),
@@ -242,7 +242,12 @@ Object.assign(POSApp.prototype, {
   moveNavIndicator(animate = true) {
     const ind = document.getElementById("navIndicator");
     const a = document.querySelector("#navItems .nav-item.active");
-    if (!ind || !a) return;
+    if (!ind) return;
+    /* Clientes (en celular) y otras pantallas no están en la barra: sin botón activo no hay dónde
+       poner el resaltado, así que se oculta en vez de quedar pegado al borde izquierdo */
+    const off = !a || !a.offsetWidth;
+    ind.classList.toggle("is-off", off);
+    if (off) return;
     if (!animate) ind.style.transition = "none";
     if (window.innerWidth >= 1024)
       ind.style.transform = `translateY(${a.offsetTop}px)`;
@@ -326,5 +331,105 @@ Object.assign(POSApp.prototype, {
       document.getElementById("passwordError").style.display = "block";
       Toast.error("Incorrecta");
     }
+  },
+
+  /* ---------- salir de la app: aviso al cerrar y botón «atrás» del celular ---------- */
+  isStandalone() {
+    try {
+      return (
+        (window.matchMedia && matchMedia("(display-mode: standalone)").matches) ||
+        window.navigator.standalone === true
+      );
+    } catch (e) {
+      return false;
+    }
+  },
+
+  /* Hay algo que se perdería al cerrar: pedido sin cobrar, mesa en edición o una ventana abierta */
+  hasWorkInProgress() {
+    if (!this.currentRole) return false;
+    return !!(
+      (this.state.cart && this.state.cart.length) ||
+      this.tableTarget ||
+      this.checkoutSource ||
+      document.querySelector(".modal-overlay.active")
+    );
+  },
+
+  /* Las recargas que hace la propia app (cambiar código, reintentar) no deben mostrar el aviso */
+  allowUnload() {
+    this._allowUnload = true;
+    setTimeout(() => (this._allowUnload = false), 5000);
+  },
+
+  armBackGuard() {
+    try {
+      history.pushState({ pos: 1 }, "", location.href);
+    } catch (e) {}
+  },
+
+  setupExitGuards() {
+    if (this._exitGuards) return;
+    this._exitGuards = true;
+    /* Aviso estándar del navegador al cerrar o recargar con trabajo sin terminar */
+    window.addEventListener("beforeunload", (e) => {
+      if (this._allowUnload || !this.hasWorkInProgress()) return;
+      e.preventDefault();
+      e.returnValue = "";
+      return "";
+    });
+    /* «Atrás» en celular o app instalada: una marca en el historial hace que el botón no cierre
+       la app de golpe. La navegación entre secciones no usa el historial, así que no se toca. */
+    const coarse = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
+    if (!(this.isStandalone() || coarse) || !window.history || !history.pushState) return;
+    this.armBackGuard();
+    window.addEventListener("popstate", () => {
+      if (this._leaving) return;
+      this.armBackGuard();
+      this.onBackPressed();
+    });
+  },
+
+  onBackPressed() {
+    const open = Array.from(document.querySelectorAll(".modal-overlay.active"));
+    if (open.length) {
+      /* Primero se cierra la ventana de más arriba */
+      open.sort((a, b) => (+b.style.zIndex || 0) - (+a.style.zIndex || 0));
+      this.hideModal(open[0].id);
+      return;
+    }
+    this.askExit();
+  },
+
+  askExit() {
+    const note = document.getElementById("exitNote");
+    if (note)
+      note.textContent =
+        this.state.cart && this.state.cart.length
+          ? "Tienes un pedido sin cobrar. Si sales, queda guardado en este dispositivo."
+          : "Tu sesión sigue abierta: podrás volver a entrar cuando quieras.";
+    this.showModal("exitModal");
+  },
+
+  confirmExit() {
+    this.hideModal("exitModal");
+    this._leaving = true;
+    this._allowUnload = true;
+    /* Se quita la marca del historial: la siguiente pulsación de «atrás» sale de verdad */
+    try {
+      history.go(-1);
+    } catch (e) {}
+    try {
+      window.close();
+    } catch (e) {}
+    Toast.info("Pulsa «atrás» otra vez para cerrar la app");
+    const rearm = () => {
+      document.removeEventListener("pointerdown", rearm, true);
+      if (!this._leaving) return;
+      this._leaving = false;
+      this._allowUnload = false;
+      this.armBackGuard();
+    };
+    document.addEventListener("pointerdown", rearm, true);
   },
 });

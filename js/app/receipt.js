@@ -87,6 +87,9 @@ Object.assign(POSApp.prototype, {
     const num = s.number ? String(s.number).padStart(6, "0") : "";
     const subtotal = (s.items || []).reduce((t, i) => t + i.price * i.quantity, 0);
     const money = (n) => this.receiptMoney(n);
+    const abonado = this.saleAbonado(s);
+    const saldo = this.saleSaldo(s);
+    const who = s.invoiceName || s.customer || "Cliente";
     const line = (a, b, cls) =>
       `<div class="kv ${cls || ""}"><span>${a}</span><b>${b}</b></div>`;
     const rows = (s.items || [])
@@ -97,7 +100,10 @@ Object.assign(POSApp.prototype, {
       .join("");
     let pay = "";
     const metodo = { efectivo: "Efectivo", transferencia: "Transferencia", mixto: "Mixto" }[s.paymentMethod] || "Efectivo";
-    if (s.paymentMethod === "mixto") {
+    if (abonado > 0) pay += line("Abonado antes", money(abonado));
+    if (abonado > 0 && !pending && saldo <= 0) {
+      pay += line("Pago", "Con abonos");
+    } else if (s.paymentMethod === "mixto") {
       pay += line("Efectivo", money(s.mixtoEfectivo || 0));
       pay += line("Transferencia", money(s.mixtoTransferencia || 0));
     } else {
@@ -172,8 +178,8 @@ Object.assign(POSApp.prototype, {
         <div class="meta"><b>Factura No. ${e(num || "—")}</b><span class="mono">${e(when)}</span></div>
         <hr class="dash">
         ${s.table ? line("Mesa", e(s.table)) : ""}
-        ${s.table && s.customer === s.table ? "" : line("Cliente", e(s.customer || "Cliente"))}
-        ${client && client.phone ? line("Teléfono", e(client.phone)) : ""}
+        ${s.table && !s.invoiceName && s.customer === s.table ? "" : line("Cliente", e(who))}
+        ${client && client.phone && !s.invoiceName ? line("Teléfono", e(client.phone)) : ""}
         ${s.by ? line("Atendió", e(s.by)) : ""}
         <hr>
         ${rows}
@@ -182,7 +188,7 @@ Object.assign(POSApp.prototype, {
         <div class="tot"><span>TOTAL</span><b class="mono">${money(s.total)}</b></div>
         ${pay}
         <div class="pill">${pending ? "PENDIENTE" : "PAGADO"}</div>
-        ${pending ? `<div class="debt">${line("Saldo pendiente", money(s.total))}${s.notes ? `<div class="nt">${e(s.notes)}</div>` : ""}</div>` : ""}
+        ${pending ? `<div class="debt">${line("Saldo pendiente", money(saldo))}${s.notes ? `<div class="nt">${e(s.notes)}</div>` : ""}</div>` : ""}
         <hr>
         <div class="ft">
           <div class="th">${e(c.slogan)}</div>
@@ -362,6 +368,7 @@ Object.assign(POSApp.prototype, {
       `*${c.name}*`,
       s.number ? `Factura No. ${String(s.number).padStart(6, "0")}` : "",
       new Date(s.timestamp).toLocaleString("es-CO"),
+      s.invoiceName ? `Cliente: ${s.invoiceName}` : "",
       "",
       ...(s.items || []).map(
         (i) =>

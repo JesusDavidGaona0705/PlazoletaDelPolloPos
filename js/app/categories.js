@@ -456,6 +456,7 @@ Object.assign(POSApp.prototype, {
       return;
     }
     this._lastProductCategory = sel.value;
+    this.fillSubgroupList(sel.value);
     const kind = this.categoryKind(sel.value);
     const isChicken = kind !== "general";
     document.getElementById("productChickenGroup").style.display = isChicken
@@ -501,10 +502,10 @@ Object.assign(POSApp.prototype, {
             <div class="category-row-meta">${count} productos • ${kindText[this.categoryKind(c.id)]}</div>
           </div>
           <button class="icon-btn" title="Editar" onclick="app.editCategory('${c.id}')">
-            <i class="fas fa-edit"></i>
+            <i class="ic ic-pencil"></i>
           </button>
           <button class="icon-btn danger" title="Eliminar" onclick="app.deleteCategory('${c.id}')">
-            <i class="fas fa-trash"></i>
+            <i class="ic ic-trash-2"></i>
           </button>
         </div>`;
       })

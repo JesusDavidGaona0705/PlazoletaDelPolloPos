@@ -11,6 +11,7 @@ class POSApp {
       expenses: [],
       products: [],
       pendingSales: [],
+      abonos: [],
       usageHistory: [],
       mermas: [],
       stockHistory: [],
@@ -66,6 +67,7 @@ class POSApp {
     if (!this.state.settings) this.state.settings = [];
     if (!Array.isArray(this.state.openOrders)) this.state.openOrders = [];
     if (!Array.isArray(this.state.orderItems)) this.state.orderItems = [];
+    if (!Array.isArray(this.state.abonos)) this.state.abonos = [];
     if (!this.state.migrations) this.state.migrations = {};
     this.ensureData(false);
     this.loadTheme();
@@ -169,7 +171,7 @@ class POSApp {
     const t = Storage_get("theme", "light");
     document.documentElement.setAttribute("data-theme", t);
     const i = document.querySelector("#themeToggle i");
-    if (i) i.className = t === "light" ? "fas fa-moon" : "fas fa-sun";
+    if (i) i.className = t === "light" ? "ic ic-moon" : "ic ic-sun";
   }
 
   toggleTheme() {
@@ -178,7 +180,7 @@ class POSApp {
       n = t === "light" ? "dark" : "light";
     h.setAttribute("data-theme", n);
     const i = document.querySelector("#themeToggle i");
-    if (i) i.className = n === "light" ? "fas fa-moon" : "fas fa-sun";
+    if (i) i.className = n === "light" ? "ic ic-moon" : "ic ic-sun";
     Storage_set("theme", n);
   }
 
@@ -214,6 +216,8 @@ class POSApp {
       this.renderInventory();
       this.renderExpenses();
       this.renderPendingSales();
+      this.renderAbonos();
+      this.updateArqueoPreview();
       this.renderUsageHistory();
       this.renderMermas();
       this.renderStockHistory();
@@ -229,6 +233,8 @@ class POSApp {
     document
       .getElementById("themeToggle")
       .addEventListener("click", () => this.toggleTheme());
+    this.setupExitGuards();
+    this.setupClientCombo();
     /* Atajo: "/" lleva al buscador de productos (solo en Vender, sin escribir en otro campo) */
     document.addEventListener("keydown", (e) => {
       const tag = (document.activeElement && document.activeElement.tagName) || "";

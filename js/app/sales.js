@@ -1,25 +1,58 @@
 /* Facturas: historial, edición, pendientes, tickets y exportación. */
 
 Object.assign(POSApp.prototype, {
+  /* Abonos: cuánto de una factura pendiente ya se pagó y cuánto falta. El dinero de un abono entra
+     a la caja el día del abono; al cobrar el saldo solo se cuenta lo que falta (no se duplica). */
+  saleAbonado(s) {
+    return Math.max(0, Math.min(+s.abonado || 0, +s.total || 0));
+  },
+
+  saleSaldo(s) {
+    return Math.max(0, (+s.total || 0) - this.saleAbonado(s));
+  },
+
   saleCash(s) {
-    if (s.paymentMethod === "efectivo") return s.total;
+    const due = this.saleSaldo(s);
+    if (s.paymentMethod === "efectivo") return due;
     if (s.paymentMethod === "mixto")
-      return Math.max(0, s.total - (s.mixtoTransferencia || 0));
+      return Math.max(0, due - (s.mixtoTransferencia || 0));
     return 0;
   },
 
   saleTransfer(s) {
-    return s.total - this.saleCash(s);
+    return this.saleSaldo(s) - this.saleCash(s);
   },
 
-  /* Cobrar un pendiente (fiado): pregunta cómo pagó para que la caja cuadre. */
+  abonoCash(a) {
+    const m = +a.monto || 0;
+    if (a.paymentMethod === "efectivo") return m;
+    if (a.paymentMethod === "mixto")
+      return Math.max(0, Math.min(m, +a.mixtoEfectivo || 0));
+    return 0;
+  },
+
+  abonoTransfer(a) {
+    return (+a.monto || 0) - this.abonoCash(a);
+  },
+
+  saleNumberText(s) {
+    return s.number ? String(s.number).padStart(6, "0") : "sin número";
+  },
+
+  /* Cobrar un pendiente (fiado): pregunta cómo pagó para que la caja cuadre. Si ya tiene abonos,
+     se cobra solo el saldo. */
   markAsPaid(sid) {
     const s = this.state.pendingSales.find((x) => x.id === sid);
     if (!s) return;
     this._payPendingId = sid;
+    const ab = this.saleAbonado(s);
     document.getElementById("payPendingInfo").innerHTML =
-      `<div class="done-meta">${Utils.sanitizeInput(s.customer || "")}</div>
-       <div class="done-total num">${Utils.formatCurrency(s.total)}</div>`;
+      `<div class="done-meta">${Utils.sanitizeInput(s.customer || "")} · Factura ${Utils.sanitizeInput(this.saleNumberText(s))}</div>
+       <div class="done-total num">${Utils.formatCurrency(this.saleSaldo(s))}</div>${
+         ab
+           ? `<div class="done-ask">Total ${Utils.formatCurrency(s.total)} · ya abonó ${Utils.formatCurrency(ab)}</div>`
+           : ""
+       }`;
     const box = document.getElementById("payPendingMethods");
     const pick = (m) => {
       this._payPendingMethod = m;
@@ -48,22 +81,23 @@ Object.assign(POSApp.prototype, {
     }
     const s = this.state.pendingSales[idx];
     const pm = this._payPendingMethod || "efectivo";
+    const saldo = this.saleSaldo(s);
     if (pm === "mixto") {
       const cash = Utils.parseFormattedNumber(
         document.getElementById("payPendingCash").value,
       );
-      if (!(cash > 0) || cash >= s.total) {
-        Toast.error("En pago mixto, el efectivo debe ser mayor que 0 y menor que el total");
+      if (!(cash > 0) || cash >= saldo) {
+        Toast.error("En pago mixto, el efectivo debe ser mayor que 0 y menor que lo que se cobra");
         return;
       }
       s.mixtoEfectivo = cash;
-      s.mixtoTransferencia = s.total - cash;
+      s.mixtoTransferencia = saldo - cash;
     } else {
       s.mixtoEfectivo = 0;
       s.mixtoTransferencia = 0;
     }
     s.paymentMethod = pm;
-    s.cashReceived = pm === "efectivo" ? s.total : 0;
+    s.cashReceived = pm === "efectivo" ? saldo : 0;
     s.change = 0;
     s.status = "pagado";
     s.timestamp = Utils.now();
@@ -72,7 +106,7 @@ Object.assign(POSApp.prototype, {
     this.hideModal("payPendingModal");
     this.saveState();
     this.render();
-    this.logActivity(`Cobrada (${pm}): ${Utils.formatCurrency(s.total)}`);
+    this.logActivity(`Cobrada (${pm}): ${Utils.formatCurrency(saldo)}`);
     Toast.success("Cobrada");
   },
 
@@ -148,7 +182,7 @@ Object.assign(POSApp.prototype, {
               overflow:hidden;
               text-overflow:ellipsis">${Utils.sanitizeInput(i.name)}</strong><span style="color:var(--tx2)">${Utils.formatCurrency(i.price)}</span></div><input type="text" class="form-input money-input" value="${Utils.formatNumber(i.quantity)}" onchange="app.updateEditSaleItemQty(${idx},this.value)"
                 style="width:60px;min-height:36px;padding:.3rem;font-size:.8rem"><button class="icon-btn danger"
-                onclick="app.removeEditSaleItem(${idx})"><i class="fas fa-trash"></i></button></div>`,
+                onclick="app.removeEditSaleItem(${idx})"><i class="ic ic-trash-2"></i></button></div>`,
       )
       .join("");
     setTimeout(() => setupMoneyInputs(), 50);
@@ -284,6 +318,11 @@ Object.assign(POSApp.prototype, {
       return;
     }
     const total = this.getEditSaleTotal();
+    const prior = (this.state.editSaleIsPending ? this.state.pendingSales : this.state.sales).find((x) => x.id === sid);
+    if (prior && (+prior.abonado || 0) > total + 0.5) {
+      Toast.error(`Esta factura ya tiene ${Utils.formatCurrency(+prior.abonado)} abonados: el total no puede ser menor`);
+      return;
+    }
     const upd = (s) => {
       s.clientId = cid;
       s.customer =
@@ -358,7 +397,7 @@ Object.assign(POSApp.prototype, {
       <div
         style="font-size:.7rem;color:var(--tx2)">Cliente</div>
       <div
-        style="font-size:1rem;font-weight:700">${Utils.sanitizeInput(s.customer)}</div><div style="font-size:.7rem;color:var(--tx2);margin-top:.15rem">${Utils.formatDateFull(s.timestamp)}</div>
+        style="font-size:1rem;font-weight:700">${Utils.sanitizeInput(s.customer)}</div>${s.invoiceName ? `<div style="font-size:.75rem;color:var(--tx2);margin-top:.15rem">Nombre en la factura: ${Utils.sanitizeInput(s.invoiceName)}</div>` : ""}<div style="font-size:.7rem;color:var(--tx2);margin-top:.15rem">${Utils.formatDateFull(s.timestamp)}</div>
       </div>
       <div style="margin-bottom:.6rem">
       <div
@@ -415,7 +454,11 @@ Object.assign(POSApp.prototype, {
           style="font-size:.9rem;color:var(--tx2)">Total</div>
       <div class="num"
           style="font-size:1.75rem;font-weight:600;letter-spacing:-.04em">${Utils.formatCurrency(s.total)}</div>
-      </div>
+      </div>${
+        this.saleAbonado(s)
+          ? `<div style="margin-top:.4rem;font-size:.8rem;color:var(--tx2);text-align:center">Abonado antes: <strong>${Utils.formatCurrency(this.saleAbonado(s))}</strong>${s.status === "pagado" ? "" : ` · Saldo: <strong>${Utils.formatCurrency(this.saleSaldo(s))}</strong>`}</div>`
+          : ""
+      }
       <div
           style="text-align:center;margin-top:.4rem">
       <span class="status-badge status-${s.status === "pagado" ? "paid" : "pending"}">${s.status === "pagado" ? '<i class="ic ic-circle-check"></i> Pagado' : '<i class="ic ic-hourglass"></i> Pendiente'}</span></div>`;
@@ -427,7 +470,7 @@ Object.assign(POSApp.prototype, {
     const all = [...this.state.sales].reverse();
     if (all.length === 0) {
       c.innerHTML =
-        '<div class="empty-state"><i class="fas fa-receipt"></i><p>Sin ventas</p></div>';
+        '<div class="empty-state"><i class="ic ic-receipt"></i><p>Sin ventas</p></div>';
     } else {
       c.innerHTML = all
         .map(
@@ -449,7 +492,7 @@ Object.assign(POSApp.prototype, {
                 <div
                     style="display:flex;gap:.25rem">
                 <button class="btn btn-outline btn-sm"
-                  onclick="app.showSaleDetail('${s.id}',false)" style="min-height:32px"><i class="fas fa-eye"></i></button>${this.currentRole === "admin" ? `<button class="btn btn-primary btn-sm" onclick="app.requestEditSale('${s.id}',false)" style="min-height:32px"><i class="fas fa-edit"></i></button><button class="btn btn-danger btn-sm" onclick="app.requestDeleteSale('${s.id}',false)" style="min-height:32px" title="Eliminar factura"><i class="fas fa-trash"></i></button>` : ""}</div></div></div>`,
+                  onclick="app.showSaleDetail('${s.id}',false)" style="min-height:32px"><i class="ic ic-eye"></i></button>${this.currentRole === "admin" ? `<button class="btn btn-primary btn-sm" onclick="app.requestEditSale('${s.id}',false)" style="min-height:32px"><i class="ic ic-pencil"></i></button><button class="btn btn-danger btn-sm" onclick="app.requestDeleteSale('${s.id}',false)" style="min-height:32px" title="Eliminar factura"><i class="ic ic-trash-2"></i></button>` : ""}</div></div></div>`,
         )
         .join("");
     }
@@ -495,7 +538,7 @@ Object.assign(POSApp.prototype, {
     const r = this.state.sales.slice(-5).reverse();
     if (r.length === 0) {
       c.innerHTML =
-        '<div class="empty-state"><i class="fas fa-receipt"></i><p>Sin ventas</p></div>';
+        '<div class="empty-state"><i class="ic ic-receipt"></i><p>Sin ventas</p></div>';
       return;
     }
     c.innerHTML = r
@@ -506,31 +549,296 @@ Object.assign(POSApp.prototype, {
       .join("");
   },
 
+  /* ---------- pendientes agrupados por cliente ---------- */
+
+  /* Una entrada por persona: facturas (de la más vieja a la más nueva) y lo que debe en total */
+  debtGroups() {
+    const map = new Map();
+    (this.state.pendingSales || []).forEach((s) => {
+      const key = s.clientId
+        ? "c:" + s.clientId
+        : "n:" + String(s.customer || "Cliente").trim().toLowerCase();
+      let g = map.get(key);
+      if (!g) {
+        const cl = s.clientId
+          ? (this.state.clients || []).find((c) => c.id === s.clientId)
+          : null;
+        g = {
+          key,
+          clientId: s.clientId || null,
+          name: (cl && cl.name) || s.customer || "Cliente",
+          phone: (cl && cl.phone) || "",
+          sales: [],
+          debt: 0,
+        };
+        map.set(key, g);
+      }
+      g.sales.push(s);
+      g.debt += this.saleSaldo(s);
+    });
+    const byOldest = (a, b) =>
+      (a.timestamp || 0) - (b.timestamp || 0) ||
+      (parseInt(a.number, 10) || 0) - (parseInt(b.number, 10) || 0);
+    const list = Array.from(map.values());
+    list.forEach((g) => g.sales.sort(byOldest));
+    return list.sort((a, b) => b.debt - a.debt);
+  },
+
   renderPendingSales() {
     const c = document.getElementById("pendingSalesList");
-    if (this.state.pendingSales.length === 0) {
+    if (!c) return;
+    const groups = this.debtGroups();
+    if (groups.length === 0) {
       c.innerHTML =
-        '<div class="empty-state"><i class="fas fa-clock"></i><p>Sin pendientes</p></div>';
+        '<div class="empty-state"><i class="ic ic-clock"></i><p>Sin pendientes</p></div>';
+      c.onclick = null;
       return;
     }
-    c.innerHTML = this.state.pendingSales
-      .map(
-        (s) =>
-          `<div
-              class="sale-item"
-              style="flex-wrap:wrap">
-            <div
-              class="sale-info"
-              style="flex:1;min-width:0">
-            <div class="sale-id">${Utils.sanitizeInput(s.customer)}</div><div class="sale-details">${Utils.formatDate(s.timestamp)} • ${Utils.formatNumber(s.items.length)} items</div>
+    const esc = Utils.sanitizeInput;
+    const cur = (n) => Utils.formatCurrency(n);
+    const admin = this.currentRole === "admin";
+    const open = this._debtOpen || (this._debtOpen = new Set());
+    const total = groups.reduce((t, g) => t + g.debt, 0);
+    const word = (n, one, many) => `${Utils.formatNumber(n)} ${n === 1 ? one : many}`;
+    c.innerHTML =
+      `<div class="debt-summary">${word(groups.length, "cliente debe", "clientes deben")} <b class="num">${cur(total)}</b></div>` +
+      groups
+        .map((g) => {
+          const isOpen = open.has(g.key);
+          const rows = g.sales
+            .map((s) => {
+              const ab = this.saleAbonado(s);
+              return `<div class="debt-row">
+                <button type="button" class="debt-row-info" data-act="detail" data-id="${esc(s.id)}">
+                  <b>Factura ${esc(this.saleNumberText(s))}</b>
+                  <small>${Utils.formatDate(s.timestamp)} · ${word(s.items.length, "producto", "productos")}</small>
+                </button>
+                <div class="debt-row-amt num">${cur(this.saleSaldo(s))}${ab ? `<small>de ${cur(s.total)}</small>` : ""}</div>
+                <div class="debt-row-actions">
+                  <button type="button" class="btn btn-success btn-sm" data-act="pay" data-id="${esc(s.id)}" title="Cobrar esta factura"><i class="ic ic-check"></i> Cobrar</button>
+                  ${admin ? `<button type="button" class="icon-btn" data-act="edit" data-id="${esc(s.id)}" title="Editar factura" aria-label="Editar factura"><i class="ic ic-pencil"></i></button><button type="button" class="icon-btn danger" data-act="del" data-id="${esc(s.id)}" title="Eliminar factura" aria-label="Eliminar factura"><i class="ic ic-trash-2"></i></button>` : ""}
+                </div>
+              </div>`;
+            })
+            .join("");
+          return `<div class="debt-card${isOpen ? " open" : ""}" data-key="${esc(g.key)}">
+            <button type="button" class="debt-head" data-act="toggle" aria-expanded="${isOpen}">
+              <span class="debt-avatar" aria-hidden="true">${esc(String(g.name).trim().charAt(0).toUpperCase() || "?")}</span>
+              <span class="debt-who"><b>${esc(g.name)}</b><small>${word(g.sales.length, "factura", "facturas")}${g.phone ? " · " + esc(g.phone) : ""}</small></span>
+              <span class="debt-total num">${cur(g.debt)}</span>
+              <i class="ic ic-chevron-down debt-chev" aria-hidden="true"></i>
+            </button>
+            <div class="debt-body"${isOpen ? "" : " hidden"}>
+              ${
+                admin && g.clientId
+                  ? `<button type="button" class="btn btn-primary btn-block btn-sm debt-abonar" data-act="abonar"><i class="ic ic-coins"></i> Abonar</button>`
+                  : ""
+              }
+              ${rows}
             </div>
-            <div
-                style="display:flex;gap:.3rem;align-items:center;flex-wrap:wrap">
-            <div class="sale-amount">${Utils.formatCurrency(s.total)}</div><button class="btn btn-success btn-sm" onclick="app.markAsPaid('${s.id}')"
-              style="min-height:32px"><i class="ic ic-check"></i></button><button class="btn btn-outline btn-sm"
-              onclick="app.requestEditSale('${s.id}',true)" style="min-height:32px"><i class="fas fa-edit"></i></button>${this.currentRole === "admin" ? `<button class="btn btn-danger btn-sm" onclick="app.requestDeleteSale('${s.id}',true)" style="min-height:32px" title="Eliminar factura"><i class="fas fa-trash"></i></button>` : ""}</div></div>`,
-      )
+          </div>`;
+        })
+        .join("");
+    /* Un solo manejador para toda la lista: los ids viajan en data-* (nada se mete dentro de onclick) */
+    c.onclick = (ev) => {
+      const el = ev.target.closest("[data-act]");
+      if (!el || !c.contains(el)) return;
+      const card = el.closest(".debt-card");
+      const id = el.dataset.id;
+      switch (el.dataset.act) {
+        case "toggle":
+          if (card) {
+            const k = card.dataset.key;
+            if (open.has(k)) open.delete(k);
+            else open.add(k);
+            this.renderPendingSales();
+          }
+          break;
+        case "abonar":
+          if (card) this.openAbono(card.dataset.key);
+          break;
+        case "pay":
+          this.markAsPaid(id);
+          break;
+        case "edit":
+          this.requestEditSale(id, true);
+          break;
+        case "del":
+          this.requestDeleteSale(id, true);
+          break;
+        case "detail":
+          this.showSaleDetail(id, true);
+          break;
+      }
+    };
+  },
+
+  /* ---------- abonos (pago parcial de una deuda) ---------- */
+
+  /* Reparte un abono entre las facturas pendientes del cliente: primero la más vieja */
+  abonoPlan(clientId, monto) {
+    const sales = (this.state.pendingSales || [])
+      .filter((s) => s.clientId === clientId)
+      .sort(
+        (a, b) =>
+          (a.timestamp || 0) - (b.timestamp || 0) ||
+          (parseInt(a.number, 10) || 0) - (parseInt(b.number, 10) || 0),
+      );
+    let rest = Math.max(0, +monto || 0);
+    const plan = [];
+    let debt = 0;
+    sales.forEach((s) => {
+      const saldo = this.saleSaldo(s);
+      debt += saldo;
+      if (rest <= 0 || saldo <= 0) return;
+      const take = Math.min(rest, saldo);
+      plan.push({ sale: s, take, closes: take >= saldo - 0.5 });
+      rest -= take;
+    });
+    return { plan, rest, debt };
+  },
+
+  openAbono(key) {
+    if (this.currentRole !== "admin") {
+      Toast.error("Solo el administrador registra abonos");
+      return;
+    }
+    const g = this.debtGroups().find((x) => x.key === key);
+    if (!g || !g.clientId) {
+      Toast.error("Esta deuda no tiene un cliente registrado: cobra cada factura por separado");
+      return;
+    }
+    this._abonoGroup = { key: g.key, clientId: g.clientId, name: g.name };
+    document.getElementById("abonoInfo").innerHTML =
+      `<div class="done-meta">${Utils.sanitizeInput(g.name)}</div>
+       <div class="done-total num">${Utils.formatCurrency(g.debt)}</div>
+       <div class="done-ask">${g.sales.length === 1 ? "1 factura" : g.sales.length + " facturas"} pendientes</div>`;
+    document.getElementById("abonoAmount").value = "";
+    document.getElementById("abonoCash").value = "";
+    const box = document.getElementById("abonoMethods");
+    const pick = (m) => {
+      this._abonoMethod = m;
+      box
+        .querySelectorAll(".payment-method")
+        .forEach((x) => x.classList.toggle("active", x.dataset.method === m));
+      document.getElementById("abonoMixto").style.display = m === "mixto" ? "" : "none";
+      this.updateAbonoPreview();
+    };
+    box.onclick = (e) => {
+      const el = e.target.closest(".payment-method");
+      if (el) pick(el.dataset.method);
+    };
+    pick("efectivo");
+    this.showModal("abonoModal");
+    setTimeout(() => document.getElementById("abonoAmount").focus(), 120);
+  },
+
+  abonoPayAll() {
+    const g = this._abonoGroup;
+    if (!g) return;
+    const { debt } = this.abonoPlan(g.clientId, 0);
+    document.getElementById("abonoAmount").value = Utils.formatNumber(Math.round(debt));
+    this.updateAbonoPreview();
+  },
+
+  /* Valida lo escrito y devuelve el plan; msg = lo que se muestra debajo del monto */
+  abonoCheck() {
+    const g = this._abonoGroup;
+    if (!g) return { ok: false, msg: "" };
+    const cur = (n) => Utils.formatCurrency(n);
+    const monto = Utils.parseFormattedNumber(document.getElementById("abonoAmount").value);
+    const { plan, debt } = this.abonoPlan(g.clientId, monto);
+    const pm = this._abonoMethod || "efectivo";
+    if (!(monto > 0))
+      return { ok: false, monto, pm, plan, msg: "Escribe cuánto abona. Se aplica primero a la factura más vieja." };
+    if (monto > debt + 0.5)
+      return { ok: false, monto, pm, plan, msg: `<span class="bad">El abono supera la deuda (${cur(debt)}).</span>` };
+    let cash = 0;
+    if (pm === "mixto") {
+      cash = Utils.parseFormattedNumber(document.getElementById("abonoCash").value);
+      if (!(cash > 0) || cash >= monto)
+        return { ok: false, monto, pm, plan, msg: '<span class="bad">En pago mixto, el efectivo debe ser mayor que 0 y menor que el abono.</span>' };
+    }
+    const lines = plan
+      .map((p) => {
+        const left = this.saleSaldo(p.sale) - p.take;
+        return `<li>Factura ${Utils.sanitizeInput(this.saleNumberText(p.sale))}: ${p.closes ? "queda pagada" : "queda un saldo de " + cur(left)}</li>`;
+      })
       .join("");
+    return {
+      ok: true,
+      monto,
+      pm,
+      cash,
+      plan,
+      msg: `<span class="ok">Después del abono debe ${cur(Math.max(0, debt - monto))}</span><ul>${lines}</ul>`,
+    };
+  },
+
+  updateAbonoPreview() {
+    const box = document.getElementById("abonoPreview");
+    const btn = document.getElementById("abonoConfirmBtn");
+    if (!box || !btn) return;
+    const r = this.abonoCheck();
+    box.innerHTML = r.msg;
+    btn.disabled = !r.ok;
+  },
+
+  confirmAbono() {
+    if (this.currentRole !== "admin") return;
+    const g = this._abonoGroup;
+    if (!g) return;
+    const r = this.abonoCheck();
+    if (!r.ok) {
+      Toast.error("Revisa el monto del abono");
+      this.updateAbonoPreview();
+      return;
+    }
+    const now = Utils.now();
+    const abono = {
+      id: Utils.generateId(),
+      clientId: g.clientId,
+      clientName: String(g.name || "").slice(0, 60),
+      monto: r.monto,
+      paymentMethod: r.pm,
+      mixtoEfectivo: r.pm === "mixto" ? r.cash : 0,
+      timestamp: now,
+      user: this.currentUserLabel(),
+      saleIds: r.plan.map((p) => p.sale.id),
+      applied: r.plan.map((p) => ({ id: p.sale.id, m: p.take })),
+    };
+    let closed = 0;
+    r.plan.forEach((p) => {
+      const s = p.sale;
+      if (p.closes) {
+        /* Saldo en 0: pasa a pagada, igual que al cobrarla (confirmPendingPaid) */
+        s.abonado = s.total;
+        s.paymentMethod = r.pm;
+        s.mixtoEfectivo = 0;
+        s.mixtoTransferencia = 0;
+        s.cashReceived = 0;
+        s.change = 0;
+        s.status = "pagado";
+        s.timestamp = now;
+        this.state.sales.push(s);
+        this.state.pendingSales = this.state.pendingSales.filter((x) => x.id !== s.id);
+        closed++;
+      } else {
+        s.abonado = this.saleAbonado(s) + p.take;
+      }
+    });
+    if (!Array.isArray(this.state.abonos)) this.state.abonos = [];
+    this.state.abonos.push(abono);
+    (this._debtOpen || (this._debtOpen = new Set())).add(g.key);
+    this.hideModal("abonoModal");
+    this.saveState();
+    this.render();
+    this.logActivity(`Abono de ${Utils.formatCurrency(r.monto)} (${r.pm}) · ${g.name}`);
+    Toast.success(
+      closed
+        ? `Abono registrado: ${closed === 1 ? "1 factura quedó pagada" : closed + " facturas quedaron pagadas"}`
+        : "Abono registrado",
+    );
   },
 
   /* ---------- eliminar facturas ---------- */
@@ -548,6 +856,7 @@ Object.assign(POSApp.prototype, {
     const s = list.find((x) => x.id === sid);
     if (!s) return;
     this._deleteTarget = { id: sid, isPending };
+    const abonado = this.saleAbonado(s);
     const items = s.items
       .map(
         (i) =>
@@ -559,7 +868,11 @@ Object.assign(POSApp.prototype, {
         ${isPending ? "(pendiente)" : ""}</div>
       <div style="font-size:.75rem;color:var(--tx2)">${Utils.formatDate(s.timestamp)}</div>
       <div style="font-size:.8rem;margin:.4rem 0">${items}</div>
-      <div style="font-weight:700;font-size:1.1rem">${Utils.formatCurrency(s.total)}</div>`;
+      <div style="font-weight:700;font-size:1.1rem">${Utils.formatCurrency(s.total)}</div>${
+        abonado
+          ? `<div style="font-size:.75rem;color:var(--tx2);margin-top:.3rem">Ya tiene ${Utils.formatCurrency(abonado)} abonados: ese dinero queda registrado en la caja del día en que se abonó.</div>`
+          : ""
+      }`;
     document.getElementById("deleteSaleRestore").checked = true;
     this.hideModal("saleDetailModal");
     this.showModal("deleteSaleModal");

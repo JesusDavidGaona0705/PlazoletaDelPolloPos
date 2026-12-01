@@ -34,6 +34,12 @@
             ".write": "(auth != null && root.child('pos').child($store).child('staff').child(auth.uid).child('r').val() === 'admin') || (auth != null && root.child('pos').child($store).child('staff').child(auth.uid).exists() && (!data.exists() || !newData.exists()))"
           }
         },
+        "abonos": {
+          ".read": "auth != null && root.child('pos').child($store).child('staff').child(auth.uid).exists()",
+          "$id": {
+            ".write": "(auth != null && root.child('pos').child($store).child('staff').child(auth.uid).child('r').val() === 'admin') || (auth != null && root.child('pos').child($store).child('staff').child(auth.uid).exists() && !data.exists())"
+          }
+        },
         "clients": {
           ".read": "auth != null && root.child('pos').child($store).child('staff').child(auth.uid).exists()",
           "$id": {

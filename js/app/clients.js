@@ -101,6 +101,9 @@ Object.assign(POSApp.prototype, {
     if (!c) return;
     const purchases = this.state.sales.filter((s) => s.clientId === id);
     const totalSpent = purchases.reduce((t, s) => t + s.total, 0);
+    const debt = (this.state.pendingSales || [])
+      .filter((s) => s.clientId === id)
+      .reduce((t, s) => t + this.saleSaldo(s), 0);
     document.getElementById("clientDetailTitle").textContent = c.name;
     document.getElementById("clientDetailContent").innerHTML = `<div
           style="background:var(--bg3);
@@ -110,6 +113,11 @@ Object.assign(POSApp.prototype, {
         <div
           style="font-size:.7rem;color:var(--tx2)">Teléfono</div>
         <div style="font-weight:600">${Utils.sanitizeInput(c.phone || "No registrado")}</div>${
+          debt > 0
+            ? `<div style="font-size:.7rem;color:var(--tx2);margin-top:.4rem">Debe</div>
+        <div style="font-weight:700;color:var(--danger)">${Utils.formatCurrency(debt)}</div>`
+            : ""
+        }${
           c.notes
             ? `<div
             style="font-size:.7rem;color:var(--tx2);margin-top:.4rem">Notas</div>
@@ -171,7 +179,7 @@ Object.assign(POSApp.prototype, {
     const c = document.getElementById("clientsList");
     if (clients.length === 0) {
       c.innerHTML =
-        '<div class="empty-state"><i class="fas fa-users"></i><p>Sin clientes</p></div>';
+        '<div class="empty-state"><i class="ic ic-users"></i><p>Sin clientes</p></div>';
       return;
     }
     c.innerHTML = clients
@@ -183,7 +191,7 @@ Object.assign(POSApp.prototype, {
           <div style="display:flex;gap:.2rem">
           ${
             this.currentRole === "admin"
-              ? `<button class="icon-btn" onclick="event.stopPropagation();app.openClientModal('${cl.id}')" title="Editar"><i class="fas fa-edit"></i></button><button class="icon-btn danger" onclick="event.stopPropagation();app.deleteClient('${cl.id}')" title="Eliminar"><i class="fas fa-trash"></i></button>`
+              ? `<button class="icon-btn" onclick="event.stopPropagation();app.openClientModal('${cl.id}')" title="Editar"><i class="ic ic-pencil"></i></button><button class="icon-btn danger" onclick="event.stopPropagation();app.deleteClient('${cl.id}')" title="Eliminar"><i class="ic ic-trash-2"></i></button>`
               : ""
           }</div></div>`;
       })

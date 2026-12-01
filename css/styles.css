@@ -3730,3 +3730,428 @@ h4 > .ic,
 .product-image-placeholder .ic {
   color: color-mix(in srgb, var(--cat, var(--tx3)) 75%, var(--tx));
 }
+
+/* ===================== 2.8.0 ===================== */
+
+/* Botón «Enviar a …»: el nombre largo se recorta con «…» y el icono nunca se corta */
+.table-send-btn {
+  min-width: 0;
+}
+.table-send-btn .ic {
+  flex: none;
+}
+.table-send-label,
+.table-send-short {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cart-actions .btn {
+  min-width: 0;
+}
+
+/* Indicador amarillo de la barra inferior: se oculta en secciones que no están en la barra */
+.nav-indicator {
+  transition: transform 0.35s var(--ease-out), opacity 0.2s ease;
+}
+.nav-indicator.is-off {
+  opacity: 0;
+}
+
+/* Celular angosto: los chips de asados y crudos van en una sola línea (el icono y el número bastan) */
+@media (max-width: 419px) {
+  .stat-badge {
+    display: inline-flex;
+    height: 32px;
+    padding: 6px 9px;
+    margin-right: 2px;
+  }
+  .stat-badge .stat-label {
+    display: none;
+  }
+}
+
+/* Celular: tarjetas de producto compactas, tres por fila */
+@media (max-width: 639px) {
+  .products-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .product-card {
+    padding: 6px 6px 8px;
+    border-radius: 9px;
+  }
+  .product-image,
+  .product-image-placeholder {
+    height: 46px;
+    margin-bottom: 6px;
+    border-radius: 6px;
+  }
+  .product-image-placeholder {
+    font-size: 24px;
+  }
+  .product-name {
+    padding: 0 1px;
+    font-size: 12.5px;
+    line-height: 1.25;
+    min-height: 2.5em;
+  }
+  .product-price {
+    padding: 0 1px;
+    font-size: 13px;
+  }
+  .product-stock {
+    padding: 0 1px;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .in-cart-qty {
+    top: 4px;
+    right: 4px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+  .product-variants-badge,
+  .stock-alert {
+    top: 4px;
+    left: 4px;
+    height: 18px;
+    padding: 0 5px;
+    font-size: 10px;
+    gap: 3px;
+  }
+  .product-card.favorite::before {
+    top: 8px;
+    left: 8px;
+    width: 12px;
+    height: 12px;
+  }
+}
+
+/* Cabecera de categoría con botón (Freír): en celular el botón sube junto al título y el conteo baja */
+.product-section-header .fry-btn {
+  white-space: nowrap;
+}
+@media (max-width: 639px) {
+  .product-section-header.has-action .fry-btn {
+    order: 2;
+    margin-left: auto;
+  }
+  .product-section-header.has-action .section-count {
+    order: 3;
+    flex: 1 0 100%;
+    margin-left: 0;
+    text-align: left;
+  }
+}
+
+/* Subgrupos dentro de una categoría (Personales, Para compartir…) */
+.subgroup {
+  margin-top: 14px;
+}
+.product-section-header + .subgroup {
+  margin-top: 0;
+}
+.subgroup-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--tx2);
+}
+.subgroup-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--bd);
+}
+.subgroup-title .num {
+  color: var(--tx3);
+  font-weight: 500;
+}
+.products-grid + .subgroup {
+  margin-top: 14px;
+}
+
+/* Campos opcionales y recordatorios */
+.opt {
+  font-weight: 400;
+  color: var(--tx3);
+}
+.acc-keep {
+  justify-content: center;
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--tx2);
+}
+.product-manage-item .btn-sm {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+.product-manage-item .btn-sm .ic {
+  font-size: 14px;
+}
+
+/* Buscador de clientes del cobro (combobox) */
+.combo {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.combo .form-input {
+  padding-right: 40px;
+}
+.combo-clear {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--tx3);
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+}
+.combo-clear[hidden],
+.combo-list[hidden] {
+  display: none !important;
+}
+.combo-list {
+  position: absolute;
+  z-index: 30;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  max-height: min(250px, 38vh);
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--bg2);
+  border: 1px solid var(--bd2);
+  border-radius: var(--r);
+  box-shadow: var(--shadow-lg);
+  overscroll-behavior: contain;
+}
+.combo-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.combo-opt .cn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 550;
+}
+.combo-opt small {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--tx3);
+}
+.combo-opt.active {
+  background: var(--bg3);
+}
+@media (hover: hover) {
+  .combo-opt:hover {
+    background: var(--bg3);
+  }
+}
+.combo-opt[aria-selected="true"] {
+  box-shadow: inset 3px 0 0 var(--accent-hover);
+}
+.combo-empty {
+  padding: 12px;
+  font-size: 13px;
+  color: var(--tx3);
+}
+.client-row.invalid .form-input {
+  border-color: var(--danger);
+}
+
+/* Pendientes agrupados por cliente */
+.debt-summary {
+  margin: 0 2px 10px;
+  font-size: 13px;
+  color: var(--tx3);
+}
+.debt-summary b {
+  color: var(--tx);
+  font-weight: 600;
+}
+.debt-card {
+  margin-bottom: 8px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r);
+  background: var(--bg2);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.debt-head {
+  width: 100%;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.debt-avatar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 650;
+}
+.debt-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.debt-who b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+.debt-who small {
+  font-size: 12px;
+  color: var(--tx3);
+}
+.debt-total {
+  flex: none;
+  font-size: 15px;
+  font-weight: 650;
+}
+.debt-chev {
+  flex: none;
+  color: var(--tx3);
+  transition: transform 0.2s var(--ease-out);
+}
+.debt-card.open .debt-chev {
+  transform: rotate(180deg);
+}
+.debt-body {
+  padding: 0 12px 10px;
+  border-top: 1px solid var(--bd);
+}
+.debt-body[hidden] {
+  display: none;
+}
+.debt-abonar {
+  margin: 10px 0 4px;
+}
+.debt-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--bd);
+}
+.debt-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+.debt-row-info {
+  flex: 1 1 130px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+.debt-row-info b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.debt-row-info small,
+.debt-row-amt small {
+  font-size: 12px;
+  color: var(--tx3);
+}
+.debt-row-amt {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.debt-row-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.abono-preview {
+  min-height: 20px;
+  margin-top: 2px;
+  padding: 10px 12px;
+  border-radius: var(--rs);
+  background: var(--bg3);
+  font-size: 13px;
+  color: var(--tx2);
+}
+.abono-preview ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.abono-preview .bad {
+  color: var(--danger);
+  font-weight: 550;
+}
+.abono-preview .ok {
+  color: var(--success);
+  font-weight: 550;
+}
+
+/* Pedido: más ancho para «Enviar a …» y texto de la barra recortado con «…» */
+.cart-actions {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+}
+.cart-actions .btn {
+  padding: 0 12px;
+  gap: 6px;
+}
+.cart-bar-info .bar-count {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

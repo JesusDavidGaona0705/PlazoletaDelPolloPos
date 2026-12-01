@@ -10,8 +10,8 @@ Object.assign(POSApp.prototype, {
     d.classList.toggle("active", this.ventasDesgloseOpen);
     if (card) card.classList.toggle("wide", this.ventasDesgloseOpen);
     c.className = this.ventasDesgloseOpen
-      ? "fas fa-chevron-up"
-      : "fas fa-chevron-down";
+      ? "ic ic-chevron-up"
+      : "ic ic-chevron-down";
     this.fitDashboard();
   },
 
@@ -77,19 +77,24 @@ ${body}</body></html>`;
 
   exportReportPDF() {
     const S = this.state;
-    const totalVentas = S.sales.reduce((t, s) => t + s.total, 0);
-    const totalGastos = S.expenses.reduce((t, e) => t + e.amount, 0);
-    const efectivo = S.sales.reduce((t, s) => t + this.saleCash(s), 0);
-    const transf = S.sales.reduce((t, s) => t + this.saleTransfer(s), 0);
+    const T = this.dayTotals();
+    const totalVentas = T.ventas;
+    const totalGastos = T.gastos;
+    const efectivo = T.efectivo;
+    const transf = T.transferencia;
+    const abonosTotal = T.abonosCash + T.abonosTransfer;
     const m = (n) => Utils.formatCurrency(n);
     const stat = (a, b) => `<div class="stat"><span>${a}</span><b>${b}</b></div>`;
     const metodo = (p) =>
       ({ efectivo: "Efectivo", transferencia: "Transferencia", mixto: "Mixto" })[p] || p;
     const date = new Date().toLocaleDateString("es-CO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-    const body = `<div class="stats">${stat("Ventas", m(totalVentas))}${stat("Transacciones", Utils.formatNumber(S.sales.length))}${stat("Pollos vendidos", Utils.formatChickens(S.totalChickensSold || 0))}${stat("Gastos", m(totalGastos))}${stat("Efectivo", m(efectivo))}${stat("Transferencia", m(transf))}</div>
+    const body = `<div class="stats">${stat("Ventas", m(totalVentas))}${stat("Transacciones", Utils.formatNumber(S.sales.length))}${stat("Pollos vendidos", Utils.formatChickens(S.totalChickensSold || 0))}${stat("Gastos", m(totalGastos))}${stat("Efectivo", m(efectivo))}${stat("Transferencia", m(transf))}${abonosTotal ? stat("Abonos incluidos", m(abonosTotal)) : ""}</div>
 <h2>Ventas</h2>
 <table><thead><tr><th>Hora</th><th>Cliente</th><th class="r">Productos</th><th>Método</th><th class="r">Total</th></tr></thead>
 <tbody>${S.sales.map((s) => `<tr><td>${Utils.formatDate(s.timestamp)}</td><td>${Utils.sanitizeInput(s.customer)}</td><td class="r">${s.items.length}</td><td>${metodo(s.paymentMethod)}</td><td class="r">${m(s.total)}</td></tr>`).join("") || '<tr><td colspan="5">Sin ventas</td></tr>'}</tbody></table>
+${(S.abonos || []).length ? `<h2>Abonos a deudas</h2>
+<table><thead><tr><th>Hora</th><th>Cliente</th><th>Método</th><th class="r">Monto</th></tr></thead>
+<tbody>${S.abonos.map((a) => `<tr><td>${Utils.formatDate(a.timestamp)}</td><td>${Utils.sanitizeInput(a.clientName || "Cliente")}</td><td>${metodo(a.paymentMethod)}</td><td class="r">${m(a.monto)}</td></tr>`).join("")}</tbody></table>` : ""}
 <h2>Gastos</h2>
 <table><thead><tr><th>Hora</th><th>Categoría</th><th>Detalle</th><th class="r">Monto</th></tr></thead>
 <tbody>${S.expenses.map((e) => `<tr><td>${Utils.formatDate(e.timestamp)}</td><td>${Utils.sanitizeInput(e.category)}</td><td>${Utils.sanitizeInput(e.detail || "")}</td><td class="r">${m(e.amount)}</td></tr>`).join("") || '<tr><td colspan="4">Sin gastos</td></tr>'}</tbody></table>
@@ -110,6 +115,16 @@ ${body}</body></html>`;
         s.paymentMethod,
         s.total,
         s.discount || 0,
+      ]),
+    );
+    (this.state.abonos || []).forEach((a) =>
+      rows.push([
+        new Date(a.timestamp).toLocaleString("es-CO"),
+        "Abono: " + (a.clientName || "Cliente"),
+        0,
+        a.paymentMethod,
+        a.monto,
+        0,
       ]),
     );
     Utils.downloadCSV(`reporte_${Utils.localDate()}.csv`, rows);
@@ -145,9 +160,11 @@ ${body}</body></html>`;
       Utils.formatChickens(c);
     const cb = document.getElementById("cookBtn");
     if (cb) cb.disabled = r <= 0;
-    const tv = this.state.sales.reduce((t, s) => t + s.total, 0);
-    const te = this.state.sales.reduce((t, s) => t + this.saleCash(s), 0);
-    const tt = this.state.sales.reduce((t, s) => t + this.saleTransfer(s), 0);
+    /* Lo cobrado hoy: ventas + abonos a deudas, separado por método */
+    const T = this.dayTotals();
+    const tv = T.ventas,
+      te = T.efectivo,
+      tt = T.transferencia;
     document.getElementById("dashVentas").textContent =
       Utils.formatCurrency(tv);
     document.getElementById("ventasEfectivo").textContent =
@@ -166,9 +183,8 @@ ${body}</body></html>`;
     const vd = document.getElementById("ventasDesglose");
     if (vd) vd.classList.toggle("active", !!this.ventasDesgloseOpen);
     this.fitDashboard();
-    const te2 = this.state.expenses.reduce((t, e) => t + e.amount, 0);
     document.getElementById("cashExpected").textContent = Utils.formatCurrency(
-      te - te2 + this.state.cashFund,
+      T.esperado,
     );
     document.getElementById("cashFund").textContent = Utils.formatCurrency(
       this.state.cashFund,
@@ -208,7 +224,7 @@ ${body}</body></html>`;
     const c = document.getElementById("activityLogList");
     if (!this.state.activityLog || this.state.activityLog.length === 0) {
       c.innerHTML =
-        '<div class="empty-state"><i class="fas fa-history"></i><p>Sin actividades</p></div>';
+        '<div class="empty-state"><i class="ic ic-history"></i><p>Sin actividades</p></div>';
       return;
     }
     c.innerHTML = this.state.activityLog
@@ -222,9 +238,12 @@ ${body}</body></html>`;
 
   renderReports() {
     const S = this.state;
-    const tv = S.sales.reduce((t, s) => t + s.total, 0);
+    const tv = this.dayTotals().ventas;
     const te = S.expenses.reduce((t, e) => t + e.amount, 0);
-    const avg = S.sales.length > 0 ? tv / S.sales.length : 0;
+    const avg =
+      S.sales.length > 0
+        ? S.sales.reduce((t, s) => t + s.total, 0) / S.sales.length
+        : 0;
     const set = (id, v) => {
       const el = document.getElementById(id);
       if (el) el.textContent = v;
@@ -268,7 +287,7 @@ ${body}</body></html>`;
     const chart = document.getElementById("salesByHourChart");
     if (!hs.length) {
       chart.innerHTML =
-        '<div class="empty-state"><i class="fas fa-chart-bar"></i><p>Sin ventas todavía</p></div>';
+        '<div class="empty-state"><i class="ic ic-chart-column"></i><p>Sin ventas todavía</p></div>';
     } else {
       const from = Math.min(...hs),
         to = Math.max(...hs);
@@ -294,6 +313,6 @@ ${body}</body></html>`;
               `<div class="trow"><span class="trank">${i + 1}</span><div class="tmain"><div class="tname" title="${Utils.sanitizeInput(n)}">${Utils.sanitizeInput(n)}</div><div class="tbar"><i style="width:${(v / maxTop) * 100}%"></i></div></div><b class="tqty num">${Utils.formatNumber(v)}</b></div>`,
           )
           .join("")
-      : '<div class="empty-state"><i class="fas fa-chart-bar"></i><p>Sin ventas todavía</p></div>';
+      : '<div class="empty-state"><i class="ic ic-chart-column"></i><p>Sin ventas todavía</p></div>';
   },
 });

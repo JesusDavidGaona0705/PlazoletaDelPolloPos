@@ -36,6 +36,9 @@
     <link rel="stylesheet" href="vendor/lucide/icons.css" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="css/styles.css" />
+    <link rel="preload" as="script" href="vendor/firebase/firebase-app-compat.js" />
+    <link rel="preload" as="script" href="vendor/firebase/firebase-database-compat.js" />
+    <link rel="preload" as="script" href="vendor/firebase/firebase-auth-compat.js" />
   </head>
   <body>
     <noscript
@@ -54,14 +57,14 @@
           <p>Comprobando tu sesión…</p>
         </div>
         <button class="login-role-btn" onclick="app.loginAs('employee')">
-          <div class="login-role-icon employee"><i class="fas fa-user"></i></div>
+          <div class="login-role-icon employee"><i class="ic ic-user"></i></div>
           <div class="login-role-info">
             <div class="login-role-name">Empleado / Cajero</div>
             <div class="login-role-desc">Solo ventas y cobros</div>
           </div>
         </button>
         <button class="login-role-btn" onclick="app.loginAs('admin')">
-          <div class="login-role-icon admin"><i class="fas fa-user-shield"></i></div>
+          <div class="login-role-icon admin"><i class="ic ic-shield-check"></i></div>
           <div class="login-role-info">
             <div class="login-role-name">Administrador</div>
             <div class="login-role-desc">Acceso completo</div>
@@ -119,7 +122,7 @@
             style="color: var(--danger); font-size: 0.8rem; margin-bottom: 0.5rem; display: none"
           ></div>
           <button class="btn btn-primary btn-block" id="accBtn" onclick="Cloud.signInFromForm()">
-            <i class="fas fa-lock"></i> Entrar</button
+            <i class="ic ic-lock"></i> Entrar</button
           ><button
             class="btn btn-outline btn-block"
             onclick="Cloud.resetFromForm()"
@@ -129,6 +132,9 @@
           </button>
           <div id="accKnown" class="acc-known"></div>
           </div>
+          <label class="check-row acc-keep" id="accKeepRow">
+            <input type="checkbox" id="accKeep" /> Mantener sesión en este dispositivo
+          </label>
         </div>
         <button class="login-link" id="accToggle" onclick="app.toggleAccountLogin()" style="display: none">
           Entrar con una cuenta
@@ -149,9 +155,9 @@
           >
             Contraseña incorrecta
           </div>
-          <button class="btn btn-primary btn-block" onclick="app.confirmLogin()"><i class="fas fa-lock"></i> Ingresar</button>
+          <button class="btn btn-primary btn-block" onclick="app.confirmLogin()"><i class="ic ic-lock"></i> Ingresar</button>
           <button class="btn btn-outline btn-block" onclick="app.cancelLogin()" style="margin-top: 0.4rem">
-            <i class="fas fa-chevron-left"></i> Volver
+            <i class="ic ic-chevron-left"></i> Volver
           </button>
         </div>
       </div>
@@ -183,7 +189,7 @@
         <div class="header-stats">
           <span class="role-badge" id="roleBadge">Empleado</span>
           <div class="stat-badge" title="Pollos asados disponibles" aria-label="Pollos asados disponibles">
-            <i class="fas fa-fire"></i><b id="headerAsados">0</b><span class="stat-label">asados</span>
+            <i class="ic ic-flame"></i><b id="headerAsados">0</b><span class="stat-label">asados</span>
           </div>
           <div class="stat-badge" title="Pollos crudos" aria-label="Pollos crudos">
             <i class="ic ic-snowflake" style="color: #0284c7"></i><b id="headerCrudos">0</b><span class="stat-label">crudos</span>
@@ -195,11 +201,11 @@
             aria-label="Sincronización"
             title="Sincronización"
           >
-            <i class="fas fa-cloud"></i><span class="cloud-dot connecting" id="cloudDot"></span>
+            <i class="ic ic-cloud"></i><span class="cloud-dot connecting" id="cloudDot"></span>
           </button>
-          <button class="theme-toggle" id="themeToggle" aria-label="Cambiar tema" title="Cambiar tema"><i class="fas fa-moon"></i></button>
+          <button class="theme-toggle" id="themeToggle" aria-label="Cambiar tema" title="Cambiar tema"><i class="ic ic-moon"></i></button>
           <button class="logout-btn" onclick="app.logout()" title="Salir" aria-label="Salir">
-            <i class="fas fa-sign-out-alt"></i>
+            <i class="ic ic-log-out"></i>
           </button>
         </div>
       </div>
@@ -217,16 +223,16 @@
             <div class="card card-clickable" id="ventasCard" onclick="app.toggleVentasDesglose()">
               <div class="stat-title">
                 <i class="ic ic-banknote"></i> Ventas de hoy
-                <i class="fas fa-chevron-down" id="ventasChevron" style="margin-left: auto"></i>
+                <i class="ic ic-chevron-down" id="ventasChevron" style="margin-left: auto"></i>
               </div>
               <div class="card-value" id="dashVentas">$ 0</div>
               <div class="ventas-desglose" id="ventasDesglose">
                 <div class="desglose-card efectivo">
-                  <div class="desglose-label"><i class="fas fa-money-bill-wave"></i> Efectivo</div>
+                  <div class="desglose-label"><i class="ic ic-banknote"></i> Efectivo</div>
                   <div class="desglose-value" id="ventasEfectivo">$ 0</div>
                 </div>
                 <div class="desglose-card transferencia">
-                  <div class="desglose-label"><i class="fas fa-mobile-alt"></i> Transferencia</div>
+                  <div class="desglose-label"><i class="ic ic-smartphone"></i> Transferencia</div>
                   <div class="desglose-value" id="ventasTransferencia">$ 0</div>
                 </div>
               </div>
@@ -248,22 +254,22 @@
           <div class="home-col home-col-a">
             <div class="quick-actions">
               <button class="action-btn action-primary" onclick="app.showSection('sell')">
-                <i class="fas fa-shopping-cart"></i><span>Vender</span>
+                <i class="ic ic-shopping-cart"></i><span>Vender</span>
               </button>
               <button class="action-btn admin-only" onclick="app.showSection('cash')">
-                <i class="fas fa-cash-register"></i><span>Caja</span>
+                <i class="ic ic-wallet"></i><span>Caja</span>
               </button>
               <button class="action-btn admin-only" onclick="app.showSection('products')">
-                <i class="fas fa-utensils"></i><span>Productos</span>
+                <i class="ic ic-utensils"></i><span>Productos</span>
               </button>
               <button class="action-btn admin-only" onclick="app.showSection('reports')">
-                <i class="fas fa-chart-bar"></i><span>Reportes</span>
+                <i class="ic ic-chart-column"></i><span>Reportes</span>
               </button>
               <button class="action-btn" onclick="app.showAllSales()">
-                <i class="fas fa-receipt"></i><span>Ventas</span>
+                <i class="ic ic-receipt"></i><span>Ventas</span>
               </button>
               <button class="action-btn admin-only" onclick="app.showSection('clients')">
-                <i class="fas fa-users"></i><span>Clientes</span>
+                <i class="ic ic-users"></i><span>Clientes</span>
               </button>
             </div>
 
@@ -273,7 +279,7 @@
                 <div style="display: flex; align-items: center; gap: 8px">
                   <span class="num" id="goalPct" style="font-size: 13px; color: var(--tx3)"></span>
                   <button class="icon-btn admin-only" onclick="app.showModal('goalModal')" aria-label="Cambiar meta">
-                    <i class="fas fa-edit"></i>
+                    <i class="ic ic-pencil"></i>
                   </button>
                 </div>
               </div>
@@ -291,12 +297,12 @@
               <div class="section-header">
                 <h3>Últimas ventas</h3>
                 <button class="btn btn-outline btn-sm" onclick="app.showAllSales()">
-                  <i class="fas fa-list"></i> Ver todas
+                  <i class="ic ic-list"></i> Ver todas
                 </button>
               </div>
               <div id="recentSalesList">
                 <div class="empty-state">
-                  <i class="fas fa-receipt"></i>
+                  <i class="ic ic-receipt"></i>
                   <p>Sin ventas todavía</p>
                 </div>
               </div>
@@ -332,10 +338,10 @@
               </div>
               <div id="adminChickenActions" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
                 <button class="btn btn-outline btn-block admin-only" onclick="app.openChickenModal()">
-                  <i class="fas fa-edit"></i> Editar
+                  <i class="ic ic-pencil"></i> Editar
                 </button>
                 <button class="btn btn-primary btn-block admin-only" onclick="app.cookChickens()" id="cookBtn">
-                  <i class="fas fa-fire"></i> Cocinar
+                  <i class="ic ic-flame"></i> Cocinar
                 </button>
               </div>
               <button class="btn btn-outline btn-block" style="margin-top: 8px" onclick="app.openFryModal()" id="fryBtn">
@@ -344,7 +350,7 @@
             </div>
 
             <button class="btn btn-outline admin-only" onclick="app.openReceiptSettings()" id="receiptSettingsBtn">
-              <i class="fas fa-receipt"></i> Ajustes de factura
+              <i class="ic ic-receipt"></i> Ajustes de factura
             </button>
           </div>
         </div>
@@ -357,7 +363,7 @@
             <p>Toca un producto para sumarlo al pedido</p>
           </div>
           <label class="search" for="sellSearch">
-            <i class="fas fa-search"></i>
+            <i class="ic ic-search"></i>
             <input
               class="form-input"
               id="sellSearch"
@@ -385,17 +391,17 @@
               <div class="cart-header">
                 <div class="cart-title">Pedido <span id="cartCount">0</span></div>
                 <button class="icon-btn" onclick="app.clearCart()" aria-label="Vaciar pedido" title="Vaciar pedido">
-                  <i class="fas fa-trash"></i>
+                  <i class="ic ic-trash-2"></i>
                 </button>
               </div>
               <div class="cart-items" id="cartItems">
                 <div class="empty-state">
-                  <i class="fas fa-shopping-basket"></i>
+                  <i class="ic ic-shopping-basket"></i>
                   <p>Toca productos para empezar</p>
                 </div>
               </div>
               <button class="extras-toggle" type="button" onclick="document.getElementById('cartPanel').classList.toggle('extras-open')">
-                <i class="fas fa-chevron-down"></i> Descuento, notas y cliente
+                <i class="ic ic-chevron-down"></i> Descuento, notas y cliente
               </button>
               <div class="cart-extras-wrap">
                 <div>
@@ -435,10 +441,10 @@
               </div>
               <div class="cart-actions">
                 <button class="btn btn-outline btn-lg table-send-btn" onclick="app.openTableSend()">
-                  <i class="fas fa-utensils"></i> <span class="table-send-label">Mesa</span>
+                  <i class="ic ic-utensils"></i> <span class="table-send-label">Mesa</span>
                 </button>
                 <button class="btn btn-primary btn-lg" onclick="app.showCheckout()">
-                  <i class="fas fa-credit-card"></i> Cobrar
+                  <i class="ic ic-credit-card"></i> Cobrar
                 </button>
               </div>
             </div>
@@ -452,7 +458,7 @@
                   title="Número de mesas"
                   aria-label="Número de mesas"
                 >
-                  <i class="fas fa-cog"></i>
+                  <i class="ic ic-settings"></i>
                 </button>
               </div>
               <div id="tablesSummary" class="tables-summary">Sin mesas abiertas</div>
@@ -472,13 +478,13 @@
 
         <div id="productsManageView">
           <div class="section-header">
-            <h2 style="font-size: 1rem">Gestión Productos</h2>
+            <h2 style="font-size: 1rem">Gestión de productos</h2>
             <div style="display: flex; gap: 0.4rem">
               <button class="btn btn-outline btn-sm" onclick="app.openCategoriesModal()">
-                <i class="fas fa-layer-group"></i> Categorías
+                <i class="ic ic-layers"></i> Categorías
               </button>
               <button class="btn btn-primary btn-sm" onclick="app.openAddProduct()">
-                <i class="fas fa-plus"></i> Nuevo
+                <i class="ic ic-plus"></i> Nuevo
               </button>
             </div>
           </div>
@@ -490,12 +496,12 @@
           <div class="section-header">
             <h2 style="font-size: 1rem"><i class="ic ic-package-open"></i> Inventario</h2>
             <button class="btn btn-primary btn-sm" onclick="app.openAddProduct()">
-              <i class="fas fa-plus"></i> Agregar
+              <i class="ic ic-plus"></i> Agregar
             </button>
           </div>
           <div class="card mb-2">
             <h3 style="font-size: 0.85rem; margin-bottom: 0.5rem">
-              <i class="ic ic-download"></i> Entrada Mercancía
+              <i class="ic ic-download"></i> Entrada de mercancía
             </h3>
             <div class="form-group">
               <label class="form-label">Producto</label
@@ -510,7 +516,7 @@
               ><input type="text" class="form-input" id="entrySupplier" placeholder="Proveedor" />
             </div>
             <button class="btn btn-success btn-block" onclick="app.addStockEntry()">
-              <i class="fas fa-plus"></i> Registrar
+              <i class="ic ic-plus"></i> Registrar
             </button>
           </div>
           <div class="inventory-grid" id="inventoryGrid"></div>
@@ -559,7 +565,7 @@
               ></textarea>
             </div>
             <button class="btn btn-danger btn-block" onclick="app.registerMerma()">
-              <i class="fas fa-exclamation-triangle"></i> Registrar
+              <i class="ic ic-triangle-alert"></i> Registrar
             </button>
           </div>
           <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-clipboard-list"></i> Historial</h3>
@@ -606,14 +612,14 @@
               ></textarea>
             </div>
             <button class="btn btn-primary btn-block" onclick="app.registerUsage()">
-              <i class="fas fa-save"></i> Registrar
+              <i class="ic ic-save"></i> Registrar
             </button>
           </div>
           <div class="card">
             <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-clipboard-list"></i> Historial</h3>
             <div id="usageHistoryList">
               <div class="empty-state">
-                <i class="fas fa-history"></i>
+                <i class="ic ic-history"></i>
                 <p>Sin registros</p>
               </div>
             </div>
@@ -625,23 +631,23 @@
         <h2 class="section-title">Caja</h2>
         <div class="dashboard-grid mb-2">
           <div class="card">
-            <div class="stat-title"><i class="ic ic-banknote"></i> Efectivo Esperado</div>
+            <div class="stat-title"><i class="ic ic-banknote"></i> Efectivo esperado</div>
             <div class="card-value" id="cashExpected">$ 0</div>
           </div>
           <div class="card" style="cursor: pointer" onclick="app.requestPasswordForCashFund()">
-            <div class="stat-title"><i class="ic ic-landmark"></i> Fondo Caja</div>
+            <div class="stat-title"><i class="ic ic-landmark"></i> Fondo de caja</div>
             <div class="card-value" id="cashFund">$ 0</div>
-            <div style="font-size: 0.75rem; color: var(--tx3); margin-top: 2px"><i class="fas fa-lock"></i> Protegido</div>
+            <div style="font-size: 0.75rem; color: var(--tx3); margin-top: 2px"><i class="ic ic-lock"></i> Protegido</div>
           </div>
         </div>
 
         <div class="card mb-2">
-          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-search"></i> Arqueo Caja</h3>
+          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-scale"></i> Arqueo de caja</h3>
           <p style="font-size: 0.75rem; color: var(--tx2); margin-bottom: 0.5rem">
-            Conteo físico vs esperado
+            Compara el efectivo que contaste con el que debería haber
           </p>
           <div class="form-group">
-            <label class="form-label">Conteo físico</label
+            <label class="form-label" for="cashCountPhysical">Efectivo contado</label
             ><input
               type="text"
               class="form-input money-input"
@@ -656,22 +662,22 @@
             <div
               style="display: flex; justify-content: space-between; margin-bottom: 0.2rem; font-size: 0.8rem"
             >
-              <span>Esperado:</span><strong id="cashExpectedArqueo">$ 0</strong>
+              <span>Efectivo esperado:</span><strong id="cashExpectedArqueo">$ 0</strong>
             </div>
             <div style="display: flex; justify-content: space-between; font-size: 0.8rem">
-              <span>Diferencia:</span><strong id="cashDifference" style="color: var(--danger)">$ 0</strong>
+              <span>Diferencia:</span><strong id="cashDifference">$ 0</strong>
             </div>
           </div>
           <button
             class="btn btn-primary btn-block"
             onclick="app.registerArqueo()"
           >
-            <i class="fas fa-save"></i> Registrar Arqueo
+            <i class="ic ic-save"></i> Registrar arqueo
           </button>
         </div>
 
         <div class="card mb-2">
-          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-notebook-pen"></i> Registrar Gasto</h3>
+          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-notebook-pen"></i> Registrar gasto</h3>
           <div class="form-group">
             <label class="form-label">Monto</label
             ><input type="text" class="form-input money-input" id="expenseAmount" placeholder="$ 0" />
@@ -700,7 +706,7 @@
             ></textarea>
           </div>
           <button class="btn btn-primary btn-block" onclick="app.registerExpense()">
-            <i class="fas fa-plus"></i> Registrar
+            <i class="ic ic-plus"></i> Registrar
           </button>
         </div>
 
@@ -708,7 +714,7 @@
           <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-clipboard-list"></i> Gastos</h3>
           <div id="expensesList">
             <div class="empty-state">
-              <i class="fas fa-receipt"></i>
+              <i class="ic ic-receipt"></i>
               <p>Sin gastos</p>
             </div>
           </div>
@@ -721,19 +727,29 @@
           </div>
           <div id="pendingSalesList">
             <div class="empty-state">
-              <i class="fas fa-clock"></i>
+              <i class="ic ic-clock"></i>
               <p>Sin pendientes</p>
             </div>
           </div>
         </div>
 
+        <div class="card mb-2">
+          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-coins"></i> Abonos de hoy</h3>
+          <div id="abonosList">
+            <div class="empty-state">
+              <i class="ic ic-coins"></i>
+              <p>Sin abonos hoy</p>
+            </div>
+          </div>
+        </div>
+
         <div class="card card-danger">
-          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem; color: var(--danger)"><i class="ic ic-refresh-cw"></i> Fin del Día</h3>
+          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem; color: var(--danger)"><i class="ic ic-refresh-cw"></i> Fin del día</h3>
           <p style="font-size: 0.75rem; color: var(--tx2); margin-bottom: 0.6rem">
-            Archiva ventas y prepara nuevo día
+            Archiva las ventas y prepara el día siguiente
           </p>
           <button class="btn btn-danger btn-block" onclick="app.showResetDayModal()">
-            <i class="fas fa-redo"></i> Resetear Día
+            <i class="ic ic-rotate-cw"></i> Cerrar el día
           </button>
         </div>
       </section>
@@ -745,9 +761,9 @@
             <p id="repDate">Resumen del día</p>
           </div>
           <div class="head-actions">
-            <button class="btn btn-outline btn-sm" onclick="app.exportReportPDF()"><i class="fas fa-file-pdf"></i> PDF</button>
-            <button class="btn btn-outline btn-sm" onclick="app.exportReportCSV()"><i class="fas fa-file-csv"></i> CSV</button>
-            <button class="btn btn-outline btn-sm" onclick="app.printReport()"><i class="fas fa-print"></i> Imprimir</button>
+            <button class="btn btn-outline btn-sm" onclick="app.exportReportPDF()"><i class="ic ic-file-text"></i> PDF</button>
+            <button class="btn btn-outline btn-sm" onclick="app.exportReportCSV()"><i class="ic ic-file-spreadsheet"></i> CSV</button>
+            <button class="btn btn-outline btn-sm" onclick="app.printReport()"><i class="ic ic-printer"></i> Imprimir</button>
           </div>
         </div>
 
@@ -792,7 +808,7 @@
         </div>
 
         <div class="card">
-          <h3 class="card-h"><i class="ic ic-search"></i> Arqueos</h3>
+          <h3 class="card-h"><i class="ic ic-scale"></i> Arqueos</h3>
           <div id="arqueosHistoryList"></div>
         </div>
 
@@ -801,7 +817,7 @@
             <summary>Actividad reciente</summary>
             <div class="flex-between" style="margin: 10px 0 6px">
               <span class="stat-sub" style="margin: 0">Últimos movimientos de las cajas</span>
-              <button class="btn btn-sm btn-outline" onclick="app.clearLog()"><i class="fas fa-trash"></i> Limpiar</button>
+              <button class="btn btn-sm btn-outline" onclick="app.clearLog()"><i class="ic ic-trash-2"></i> Limpiar</button>
             </div>
             <div id="activityLogList" style="max-height: 280px; overflow-y: auto"></div>
           </details>
@@ -812,11 +828,11 @@
         <div class="section-header">
           <h2 style="font-size: 1rem"><i class="ic ic-users"></i> Clientes</h2>
           <button class="btn btn-primary btn-sm" onclick="app.openClientModal()">
-            <i class="fas fa-plus"></i> Nuevo
+            <i class="ic ic-plus"></i> Nuevo
           </button>
         </div>
         <div class="search-box">
-          <i class="fas fa-search"></i>
+          <i class="ic ic-search"></i>
           <input
             type="text"
             id="clientSearch"
@@ -923,28 +939,58 @@
               <label class="form-label">Estado</label>
               <div class="payment-methods" id="statusMethods">
                 <div class="payment-method active" data-status="pagado">
-                  <i class="fas fa-check-circle"></i>
+                  <i class="ic ic-circle-check"></i>
                   <div>Pagado</div>
                 </div>
                 <div class="payment-method" data-status="pendiente">
-                  <i class="fas fa-clock"></i>
+                  <i class="ic ic-clock"></i>
                   <div>Pendiente</div>
                 </div>
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label" for="checkoutClient">Cliente <span id="clientRequiredMark"></span></label>
-              <div class="client-row">
-                <select class="form-select" id="checkoutClient" onchange="app.updateCheckoutRules()">
-                  <option value="">General</option>
-                </select>
+              <label class="form-label" for="checkoutClientInput">Cliente <span id="clientRequiredMark"></span></label>
+              <div class="client-row" id="clientRow">
+                <div class="combo" id="clientCombo">
+                  <input
+                    type="text"
+                    class="form-input"
+                    id="checkoutClientInput"
+                    role="combobox"
+                    aria-expanded="false"
+                    aria-controls="checkoutClientList"
+                    aria-autocomplete="list"
+                    aria-haspopup="listbox"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    enterkeyhint="done"
+                    placeholder="Cliente general · escribe para buscar"
+                  />
+                  <input type="hidden" id="checkoutClient" value="" />
+                  <button type="button" class="combo-clear" id="checkoutClientClear" aria-label="Quitar cliente" hidden>
+                    <i class="ic ic-x"></i>
+                  </button>
+                  <ul class="combo-list" id="checkoutClientList" role="listbox" aria-label="Clientes" hidden></ul>
+                </div>
                 <button class="btn btn-outline btn-sm" type="button" onclick="app.openClientFromCheckout()">
-                  <i class="fas fa-user-plus"></i> Nuevo
+                  <i class="ic ic-user-plus"></i> Nuevo
                 </button>
               </div>
               <div id="clientRequiredHint" class="client-hint" style="display: none">
                 <i class="ic ic-triangle-alert"></i> Esta venta queda debiendo: elige o registra al cliente.
               </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="checkoutInvoiceName">Nombre en la factura <small class="opt">(opcional)</small></label>
+              <input
+                type="text"
+                class="form-input"
+                id="checkoutInvoiceName"
+                maxlength="40"
+                autocomplete="off"
+                placeholder="Solo se imprime; no crea un cliente"
+              />
             </div>
           </div>
           <div class="checkout-col">
@@ -952,15 +998,15 @@
               <label class="form-label">Método</label>
               <div class="payment-methods" id="paymentMethods">
                 <div class="payment-method active" data-method="efectivo">
-                  <i class="fas fa-money-bill-wave"></i>
+                  <i class="ic ic-banknote"></i>
                   <div>Efectivo</div>
                 </div>
                 <div class="payment-method" data-method="transferencia">
-                  <i class="fas fa-mobile-alt"></i>
+                  <i class="ic ic-smartphone"></i>
                   <div>Transf.</div>
                 </div>
                 <div class="payment-method" data-method="mixto">
-                  <i class="fas fa-exchange-alt"></i>
+                  <i class="ic ic-arrow-left-right"></i>
                   <div>Mixto</div>
                 </div>
               </div>
@@ -1065,7 +1111,7 @@
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="app.hideModal('tableSendModal')">Cancelar</button>
           <button class="btn btn-primary" id="tableSendBtn" onclick="app.sendCartToTable()">
-            <i class="fas fa-paper-plane"></i> Enviar pedido
+            <i class="ic ic-send"></i> Enviar pedido
           </button>
         </div>
       </div>
@@ -1094,10 +1140,10 @@
         </div>
         <div class="table-detail-actions">
           <button class="btn btn-outline" onclick="app.addToTable(app._detailOrder)">
-            <i class="fas fa-plus"></i> Agregar
+            <i class="ic ic-plus"></i> Agregar
           </button>
           <button class="btn btn-outline" id="tableSplitBtn" onclick="app.toggleSplit()">
-            <i class="fas fa-cut"></i> Dividir
+            <i class="ic ic-scissors"></i> Dividir
           </button>
           <button class="btn btn-outline" onclick="app.printComanda()" title="Imprimir comanda para cocina"><i class="ic ic-chef-hat"></i> Comanda</button>
           <button class="btn btn-outline" onclick="app.printTableBill()" title="Imprimir cuenta previa"><i class="ic ic-receipt"></i> Cuenta</button>
@@ -1105,7 +1151,7 @@
           <button class="btn btn-outline btn-danger-outline" onclick="app.cancelTable()" title="Cancelar la mesa"><i class="ic ic-trash-2"></i> Anular</button>
         </div>
         <button class="btn btn-primary btn-block btn-lg" id="tablePayBtn" onclick="app.chargeTable()">
-          <i class="fas fa-credit-card"></i> Cobrar todo
+          <i class="ic ic-credit-card"></i> Cobrar todo
         </button>
       </div>
     </div>
@@ -1192,7 +1238,7 @@
     <div class="modal-overlay" id="chickenModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title"><i class="ic ic-drumstick"></i> Inventario Pollos</h3>
+          <h3 class="modal-title"><i class="ic ic-drumstick"></i> Inventario de pollos</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('chickenModal')">
             &times;
           </button>
@@ -1313,7 +1359,7 @@
               accept="image/*"
               onchange="app.handleImageUpload(event)"
             />
-            <i class="fas fa-camera"></i>
+            <i class="ic ic-camera"></i>
             <p>Subir foto</p>
             <img id="imagePreview" class="image-preview" style="display: none" />
           </div>
@@ -1330,6 +1376,20 @@
             style="min-height: 40px"
             onchange="app.onProductCategoryChange()"
           ></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="productSubgroup">Subgrupo <small class="opt">(opcional)</small></label>
+          <input
+            type="text"
+            class="form-input"
+            id="productSubgroup"
+            list="productSubgroupList"
+            maxlength="30"
+            autocomplete="off"
+            placeholder="Ej: Personales, Para compartir"
+          />
+          <datalist id="productSubgroupList"></datalist>
+          <p class="sync-note">En Vender, los productos de la categoría salen agrupados bajo este título.</p>
         </div>
         <div class="form-group">
           <label class="form-label">Precio</label
@@ -1396,7 +1456,7 @@
               <div class="icon-picker compact" id="variantIconPicker"></div>
             </div>
             <button class="btn btn-primary btn-block btn-sm" onclick="app.addVariantToForm()">
-              <i class="fas fa-plus"></i> Agregar
+              <i class="ic ic-plus"></i> Agregar
             </button>
           </div>
           <div id="variantsListPreview"></div>
@@ -1482,10 +1542,10 @@
         </div>
         <div style="display: flex; gap: 0.4rem; margin-bottom: 0.75rem; flex-wrap: wrap">
           <button class="btn btn-sm btn-primary" onclick="app.printAllSales()">
-            <i class="fas fa-print"></i> Imprimir
+            <i class="ic ic-printer"></i> Imprimir
           </button>
           <button class="btn btn-sm btn-success" onclick="app.exportSalesCSV()">
-            <i class="fas fa-file-csv"></i> CSV
+            <i class="ic ic-file-spreadsheet"></i> CSV
           </button>
         </div>
         <div id="allSalesList" style="max-height: 60vh; overflow-y: auto"></div>
@@ -1516,7 +1576,7 @@
           <div style="display: flex; gap: 0.4rem">
             <select class="form-select" id="editSaleAddProduct" style="flex: 1; min-height: 40px"></select>
             <button class="btn btn-primary btn-sm" onclick="app.addProductToEditSale()">
-              <i class="fas fa-plus"></i>
+              <i class="ic ic-plus"></i>
             </button>
           </div>
         </div>
@@ -1571,10 +1631,10 @@
             class="btn btn-danger admin-only"
             onclick="app.requestDeleteSale(app.currentSaleDetail.id, app.currentSaleIsPending)"
           >
-            <i class="fas fa-trash"></i> Eliminar
+            <i class="ic ic-trash-2"></i> Eliminar
           </button>
           <button class="btn btn-primary" onclick="app.printTicket()">
-            <i class="fas fa-print"></i> Ticket
+            <i class="ic ic-printer"></i> Ticket
           </button>
         </div>
       </div>
@@ -1583,12 +1643,12 @@
     <div class="modal-overlay" id="resetDayModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title"><i class="ic ic-refresh-cw"></i> Reset Día</h3>
+          <h3 class="modal-title"><i class="ic ic-refresh-cw"></i> Cerrar el día</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('resetDayModal')">
             &times;
           </button>
         </div>
-        <p style="margin-bottom: 0.6rem; font-size: 0.8rem">¿Archivar y empezar nuevo día? Las ventas y gastos se archivan, los pendientes se conservan y el <b>fondo de caja vuelve a $0</b>.</p>
+        <p style="margin-bottom: 0.6rem; font-size: 0.8rem">¿Archivar y empezar un día nuevo? Las ventas, los abonos y los gastos se archivan, los pendientes se conservan y el <b>fondo de caja vuelve a $0</b>.</p>
         <div id="resetOpenTables" class="warn-box" style="display: none"></div>
         <div class="form-group">
           <label class="form-label">Crudos para mañana</label
@@ -1611,7 +1671,7 @@
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="app.hideModal('resetDayModal')">Cancelar</button>
-          <button class="btn btn-danger" onclick="app.resetDay()"><i class="ic ic-refresh-cw"></i> Confirmar</button>
+          <button class="btn btn-danger" onclick="app.resetDay()"><i class="ic ic-refresh-cw"></i> Cerrar el día</button>
         </div>
       </div>
     </div>
@@ -1619,27 +1679,83 @@
     <div class="modal-overlay" id="payPendingModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title"><i class="ic ic-hand-coins"></i> Cobrar pendiente</h3>
+          <h3 class="modal-title"><i class="ic ic-hand-coins"></i> Cobrar factura pendiente</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('payPendingModal')">
             &times;
           </button>
         </div>
         <div id="payPendingInfo" class="done-info" style="text-align: center"></div>
         <div class="form-group">
-          <label class="form-label">¿Cómo pagó?</label>
+          <label class="form-label">¿Cómo pagó el saldo?</label>
           <div class="payment-methods" id="payPendingMethods">
-            <div class="payment-method active" data-method="efectivo"><i class="fas fa-money-bill-wave"></i><div>Efectivo</div></div>
-            <div class="payment-method" data-method="transferencia"><i class="fas fa-mobile-alt"></i><div>Transf.</div></div>
-            <div class="payment-method" data-method="mixto"><i class="fas fa-exchange-alt"></i><div>Mixto</div></div>
+            <div class="payment-method active" data-method="efectivo"><i class="ic ic-banknote"></i><div>Efectivo</div></div>
+            <div class="payment-method" data-method="transferencia"><i class="ic ic-smartphone"></i><div>Transf.</div></div>
+            <div class="payment-method" data-method="mixto"><i class="ic ic-arrow-left-right"></i><div>Mixto</div></div>
           </div>
         </div>
         <div class="form-group" id="payPendingMixto" style="display: none">
-          <label class="form-label">Parte en efectivo (el resto fue transferencia)</label>
+          <label class="form-label" for="payPendingCash">Parte en efectivo (el resto fue transferencia)</label>
           <input type="text" class="form-input money-input" id="payPendingCash" placeholder="$ 0" />
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="app.hideModal('payPendingModal')">Cancelar</button>
           <button class="btn btn-primary" onclick="app.confirmPendingPaid()"><i class="ic ic-circle-check"></i> Registrar pago</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="abonoModal" role="dialog" aria-modal="true" aria-labelledby="abonoTitle">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 class="modal-title" id="abonoTitle"><i class="ic ic-coins"></i> Abonar a la deuda</h3>
+          <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('abonoModal')">&times;</button>
+        </div>
+        <div id="abonoInfo" class="done-info" style="text-align: center"></div>
+        <div class="form-group">
+          <label class="form-label" for="abonoAmount">Monto del abono</label>
+          <div class="client-row">
+            <input
+              type="text"
+              class="form-input money-input"
+              id="abonoAmount"
+              placeholder="$ 0"
+              inputmode="numeric"
+              autocomplete="off"
+              oninput="app.updateAbonoPreview()"
+            />
+            <button class="btn btn-outline btn-sm" type="button" onclick="app.abonoPayAll()">Toda la deuda</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">¿Cómo pagó?</label>
+          <div class="payment-methods" id="abonoMethods">
+            <div class="payment-method active" data-method="efectivo"><i class="ic ic-banknote"></i><div>Efectivo</div></div>
+            <div class="payment-method" data-method="transferencia"><i class="ic ic-smartphone"></i><div>Transf.</div></div>
+            <div class="payment-method" data-method="mixto"><i class="ic ic-arrow-left-right"></i><div>Mixto</div></div>
+          </div>
+        </div>
+        <div class="form-group" id="abonoMixto" style="display: none">
+          <label class="form-label" for="abonoCash">Parte en efectivo (el resto fue transferencia)</label>
+          <input type="text" class="form-input money-input" id="abonoCash" placeholder="$ 0" oninput="app.updateAbonoPreview()" />
+        </div>
+        <div id="abonoPreview" class="abono-preview"></div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="app.hideModal('abonoModal')">Cancelar</button>
+          <button class="btn btn-primary" id="abonoConfirmBtn" onclick="app.confirmAbono()"><i class="ic ic-circle-check"></i> Registrar abono</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="exitModal" role="dialog" aria-modal="true" aria-labelledby="exitTitle">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 class="modal-title" id="exitTitle"><i class="ic ic-log-out"></i> ¿Salir de la app?</h3>
+          <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('exitModal')">&times;</button>
+        </div>
+        <p class="sync-note" id="exitNote">Tu sesión sigue abierta: podrás volver a entrar cuando quieras.</p>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="app.hideModal('exitModal')">Quedarme</button>
+          <button class="btn btn-danger" onclick="app.confirmExit()"><i class="ic ic-log-out"></i> Salir</button>
         </div>
       </div>
     </div>
@@ -1757,9 +1873,9 @@
         <span class="bar-count">Ver pedido · <span id="cartBarCount">0</span> prod.</span>
         <span class="roll" id="cartBarTotal"><span>$ 0</span></span><i class="ic ic-chevron-up bar-chev"></i></button
       ><div class="cart-bar-actions"><button class="btn btn-outline table-send-btn" onclick="app.openTableSend()">
-        <i class="fas fa-utensils"></i> <span class="table-send-short">Mesa</span></button
+        <i class="ic ic-utensils"></i> <span class="table-send-short">Mesa</span></button
       ><button class="btn btn-primary" onclick="app.showCheckout()">
-        <i class="fas fa-credit-card"></i> Cobrar
+        <i class="ic ic-credit-card"></i> Cobrar
       </button></div>
     </div>
 

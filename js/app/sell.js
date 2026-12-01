@@ -39,7 +39,7 @@ Object.assign(POSApp.prototype, {
         onclick="app.handleProductClick('${p.id}')">
         ${stockAlert}
         <span class="in-cart-qty"></span>
-        ${nv ? `<div class="product-variants-badge" title="${nv} opciones"><i class="fas fa-list"></i>${nv}</div>` : ""}
+        ${nv ? `<div class="product-variants-badge" title="${nv} opciones"><i class="ic ic-list"></i>${nv}</div>` : ""}
         ${picture}
         <div class="product-name">${Utils.sanitizeInput(p.name)}</div>
         <div class="product-price">${Utils.formatCurrency(p.price)}</div>
@@ -64,8 +64,8 @@ Object.assign(POSApp.prototype, {
     if (sections.length === 0) {
       if (nav) nav.style.display = "none";
       box.innerHTML = q
-        ? `<div class="no-results" style="display:block"><i class="fas fa-search"></i>Ningún producto coincide con «${Utils.sanitizeInput(q)}»</div>`
-        : '<div class="empty-state"><i class="fas fa-box-open"></i><p>Sin productos</p></div>';
+        ? `<div class="no-results" style="display:block"><i class="ic ic-search"></i>Ningún producto coincide con «${Utils.sanitizeInput(q)}»</div>`
+        : '<div class="empty-state"><i class="ic ic-package-open"></i><p>Sin productos</p></div>';
       return;
     }
     if (nav) {
@@ -88,16 +88,65 @@ Object.assign(POSApp.prototype, {
           count = `<span class="num">${Utils.formatChickens(this.state.chickens.raw)}</span> crudos · <span class="num">${Utils.formatNumber(this.state.chickens.fried || 0)}</span> piezas fritas`;
         return `
         <div class="product-section" data-category="${Utils.sanitizeInput(c.id)}" style="--cat:${this.categoryColor(c)}">
-          <div class="product-section-header">
+          <div class="product-section-header${kind === "broaster" ? " has-action" : ""}">
             <span class="section-emoji">${Utils.iconHTML(c.emoji)}</span>
             <span class="section-title">${Utils.sanitizeInput(c.name)}</span>
             <span class="section-count">${count}</span>
             ${kind === "broaster" ? '<button type="button" class="btn btn-outline btn-sm fry-btn" onclick="app.openFryModal()"><i class="ic ic-flame"></i> Freír</button>' : ""}
           </div>
-          <div class="products-grid">${items.map((p) => this.renderProductCard(p)).join("")}</div>
+          ${this.renderProductGroups(items)}
         </div>`;
       })
       .join("");
+  },
+
+  /* Texto sin tildes ni mayúsculas, para comparar y buscar */
+  normText(s) {
+    return String(s == null ? "" : s)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+  },
+
+  /* Productos de una categoría: primero los que no tienen subgrupo (sin título) y después cada
+     subgrupo con su título. Dentro de cada uno se mantiene el orden: favoritos y luego A-Z. */
+  renderProductGroups(items) {
+    const plain = [];
+    const groups = new Map();
+    items.forEach((p) => {
+      const sub = String(p.subgroup || "").trim();
+      if (!sub) {
+        plain.push(p);
+        return;
+      }
+      const k = this.normText(sub);
+      if (!groups.has(k)) groups.set(k, { name: sub, items: [], spell: {} });
+      const g = groups.get(k);
+      g.items.push(p);
+      g.spell[sub] = (g.spell[sub] || 0) + 1;
+    });
+    /* Si el mismo subgrupo está escrito de dos maneras («Personales» / «personales») se usa la más
+       repetida y, si empatan, la que empieza en mayúscula */
+    groups.forEach((g) => {
+      g.name = Object.keys(g.spell).sort(
+        (a, b) =>
+          g.spell[b] - g.spell[a] ||
+          (/^[A-ZÁÉÍÓÚÑ]/.test(b) ? 1 : 0) - (/^[A-ZÁÉÍÓÚÑ]/.test(a) ? 1 : 0),
+      )[0];
+    });
+    const grid = (list) =>
+      `<div class="products-grid">${list.map((p) => this.renderProductCard(p)).join("")}</div>`;
+    if (!groups.size) return grid(plain);
+    const named = Array.from(groups.values()).sort((a, b) => a.name.localeCompare(b.name, "es"));
+    return (
+      (plain.length ? grid(plain) : "") +
+      named
+        .map(
+          (g) =>
+            `<div class="subgroup"><div class="subgroup-title">${Utils.sanitizeInput(g.name)} <span class="num">${g.items.length}</span></div>${grid(g.items)}</div>`,
+        )
+        .join("")
+    );
   },
 
   /* Botones superiores: saltar a una categoría sin desplazarse a mano. */
@@ -288,15 +337,10 @@ Object.assign(POSApp.prototype, {
     document.getElementById("mixtoEfectivo").value = "";
     document.getElementById("mixtoTransferencia").value = "";
     document.getElementById("mixtoTotalCubierto").textContent = "$0";
-    const cs = document.getElementById("checkoutClient");
-    cs.innerHTML =
-      '<option value="">General</option>' +
-      this.state.clients
-        .map(
-          (c) =>
-            `<option value="${c.id}">${Utils.sanitizeInput(c.name)}</option>`,
-        )
-        .join("");
+    this.setupClientCombo();
+    this.pickClient("");
+    const inv = document.getElementById("checkoutInvoiceName");
+    if (inv) inv.value = "";
     /* Cada cobro arranca en efectivo: antes se quedaba el método de la venta anterior */
     this.state.selectedPaymentMethod = "efectivo";
     document
@@ -319,35 +363,197 @@ Object.assign(POSApp.prototype, {
     this.showModal("checkoutModal");
   },
 
-  /* Cliente obligatorio cuando la venta queda debiendo. */
-  fillCheckoutClients(selectId) {
-    const cs = document.getElementById("checkoutClient");
-    const keep = selectId || cs.value;
-    cs.innerHTML =
-      '<option value="">General</option>' +
-      this.state.clients
-        .map(
-          (c) =>
-            `<option value="${c.id}">${Utils.sanitizeInput(c.name)}</option>`,
-        )
-        .join("");
-    if (keep && this.state.clients.some((c) => c.id === keep)) cs.value = keep;
+  /* ---------- buscador de clientes del cobro (combobox) ----------
+     El campo de texto filtra por nombre o teléfono mientras se escribe; el id elegido vive en el
+     campo oculto #checkoutClient (el resto del cobro lo sigue leyendo de ahí). */
+
+  clientMatches(q) {
+    const nq = this.normText(q).trim();
+    const dq = String(q || "").replace(/\D/g, "");
+    let list = (this.state.clients || []).slice();
+    if (nq)
+      list = list.filter(
+        (c) =>
+          this.normText(c.name).includes(nq) ||
+          (dq.length >= 2 && String(c.phone || "").replace(/\D/g, "").includes(dq)),
+      );
+    const rank = (c) => (this.normText(c.name).startsWith(nq) ? 0 : 1);
+    return list
+      .sort((a, b) => rank(a) - rank(b) || String(a.name).localeCompare(String(b.name), "es"))
+      .slice(0, 60);
   },
 
+  setupClientCombo() {
+    const inp = document.getElementById("checkoutClientInput");
+    if (!inp || inp.dataset.bound) return;
+    inp.dataset.bound = "1";
+    const list = document.getElementById("checkoutClientList");
+    const clear = document.getElementById("checkoutClientClear");
+    inp.addEventListener("input", () => {
+      const hid = document.getElementById("checkoutClient");
+      if (hid.value) hid.value = ""; /* al escribir se suelta el cliente elegido */
+      this.updateCheckoutRules();
+      this.openClientList();
+    });
+    inp.addEventListener("focus", () => {
+      this.openClientList();
+      setTimeout(() => {
+        try {
+          inp.select();
+        } catch (e) {}
+      }, 0);
+    });
+    inp.addEventListener("click", () => {
+      if (list.hidden) this.openClientList();
+    });
+    inp.addEventListener("blur", () => {
+      this.closeClientList();
+      this.syncClientInput();
+    });
+    inp.addEventListener("keydown", (e) => this.onClientKey(e));
+    /* Tocar una opción no debe quitarle el foco al campo (si no, la lista se cierra antes del toque) */
+    list.addEventListener("mousedown", (e) => e.preventDefault());
+    list.addEventListener("click", (e) => {
+      const li = e.target.closest("[data-cid]");
+      if (li) this.pickClient(li.dataset.cid);
+    });
+    clear.addEventListener("mousedown", (e) => e.preventDefault());
+    clear.addEventListener("click", () => {
+      this.pickClient("");
+      inp.focus();
+    });
+  },
+
+  openClientList() {
+    const inp = document.getElementById("checkoutClientInput");
+    const list = document.getElementById("checkoutClientList");
+    if (!inp || !list) return;
+    const hid = document.getElementById("checkoutClient").value;
+    const sel = hid ? (this.state.clients || []).find((c) => c.id === hid) : null;
+    /* Con un cliente ya elegido y el campo sin tocar, se muestra la lista completa */
+    const q = sel && inp.value === sel.name ? "" : inp.value;
+    const pending = this.state.selectedOrderStatus === "pendiente";
+    const items = [];
+    if (!pending && !q.trim()) items.push({ id: "", name: "Cliente general", phone: "" });
+    this.clientMatches(q).forEach((c) =>
+      items.push({ id: c.id, name: c.name, phone: c.phone || "" }),
+    );
+    let active = items.length ? 0 : -1;
+    const si = hid ? items.findIndex((i) => i.id === hid) : -1;
+    if (si >= 0) active = si;
+    this._combo = { items, active };
+    const esc = Utils.sanitizeInput;
+    list.innerHTML = items.length
+      ? items
+          .map(
+            (it, i) =>
+              `<li role="option" id="ccopt-${i}" class="combo-opt${i === active ? " active" : ""}" data-cid="${esc(it.id)}" aria-selected="${it.id === hid}"><span class="cn">${esc(it.name)}</span>${it.phone ? `<small>${esc(it.phone)}</small>` : ""}</li>`,
+          )
+          .join("")
+      : '<li class="combo-empty" role="presentation">Nadie coincide. Toca «Nuevo» para registrar al cliente.</li>';
+    list.hidden = false;
+    inp.setAttribute("aria-expanded", "true");
+    if (active >= 0) inp.setAttribute("aria-activedescendant", "ccopt-" + active);
+    else inp.removeAttribute("aria-activedescendant");
+    const cur = list.querySelector(".combo-opt.active");
+    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest" });
+  },
+
+  closeClientList() {
+    const inp = document.getElementById("checkoutClientInput");
+    const list = document.getElementById("checkoutClientList");
+    if (list) list.hidden = true;
+    if (inp) {
+      inp.setAttribute("aria-expanded", "false");
+      inp.removeAttribute("aria-activedescendant");
+    }
+  },
+
+  /* El texto del campo siempre refleja al cliente elegido (o queda vacío = general) */
+  syncClientInput() {
+    const inp = document.getElementById("checkoutClientInput");
+    const hid = document.getElementById("checkoutClient");
+    if (!inp || !hid) return;
+    const sel = hid.value ? (this.state.clients || []).find((c) => c.id === hid.value) : null;
+    inp.value = sel ? sel.name : "";
+    const clear = document.getElementById("checkoutClientClear");
+    if (clear) clear.hidden = !sel;
+  },
+
+  moveClientActive(d) {
+    const c = this._combo;
+    const list = document.getElementById("checkoutClientList");
+    const inp = document.getElementById("checkoutClientInput");
+    if (!c || !c.items.length || !list) return;
+    c.active = (c.active + d + c.items.length) % c.items.length;
+    list.querySelectorAll(".combo-opt").forEach((el, i) => el.classList.toggle("active", i === c.active));
+    inp.setAttribute("aria-activedescendant", "ccopt-" + c.active);
+    const cur = list.querySelector(".combo-opt.active");
+    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest" });
+  },
+
+  onClientKey(e) {
+    const list = document.getElementById("checkoutClientList");
+    const isOpen = list && !list.hidden;
+    const c = this._combo || { items: [], active: -1 };
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!isOpen) this.openClientList();
+      else this.moveClientActive(e.key === "ArrowDown" ? 1 : -1);
+    } else if (e.key === "Enter") {
+      if (!isOpen) return;
+      e.preventDefault();
+      const it = c.items[c.active >= 0 ? c.active : c.items.length === 1 ? 0 : -1];
+      if (it) this.pickClient(it.id);
+    } else if (e.key === "Escape" && isOpen) {
+      /* Cierra solo la lista: la ventana de cobro sigue abierta */
+      e.preventDefault();
+      e.stopPropagation();
+      this.closeClientList();
+      this.syncClientInput();
+    } else if (e.key === "Tab") {
+      this.closeClientList();
+    }
+  },
+
+  pickClient(id) {
+    const hid = document.getElementById("checkoutClient");
+    if (!hid) return;
+    const cl = id ? (this.state.clients || []).find((c) => c.id === id) : null;
+    hid.value = cl ? cl.id : "";
+    this.closeClientList();
+    this.syncClientInput();
+    this.updateCheckoutRules();
+  },
+
+  /* Después de crear un cliente desde el cobro: queda elegido */
+  fillCheckoutClients(selectId) {
+    const keep = selectId || document.getElementById("checkoutClient").value;
+    this.pickClient(keep && this.state.clients.some((c) => c.id === keep) ? keep : "");
+  },
+
+  /* Cliente obligatorio cuando la venta queda debiendo. */
   updateCheckoutRules() {
     const pending = this.state.selectedOrderStatus === "pendiente";
-    const cs = document.getElementById("checkoutClient");
-    const general = cs.options[0];
-    general.textContent = pending ? "— Elige el cliente —" : "General";
-    document.getElementById("clientRequiredMark").textContent = pending
-      ? "*"
-      : "";
-    document.getElementById("clientRequiredHint").style.display =
-      pending && !cs.value ? "block" : "none";
-    cs.parentElement.classList.toggle("invalid", pending && !cs.value);
+    const hid = document.getElementById("checkoutClient");
+    const inp = document.getElementById("checkoutClientInput");
+    const missing = pending && !hid.value;
+    if (inp)
+      inp.placeholder = pending
+        ? "Elige el cliente (obligatorio)"
+        : "Cliente general · escribe para buscar";
+    const clear = document.getElementById("checkoutClientClear");
+    if (clear) clear.hidden = !hid.value;
+    document.getElementById("clientRequiredMark").textContent = pending ? "*" : "";
+    document.getElementById("clientRequiredHint").style.display = missing ? "block" : "none";
+    const row = document.getElementById("clientRow");
+    if (row) row.classList.toggle("invalid", missing);
     const cashGroup = document.getElementById("cashReceivedGroup");
     if (cashGroup && pending) cashGroup.style.opacity = ".55";
     else if (cashGroup) cashGroup.style.opacity = "";
+    /* Si cambió el estado (pagado/pendiente) con la lista abierta, se vuelve a armar */
+    const list = document.getElementById("checkoutClientList");
+    if (list && !list.hidden && document.activeElement === inp) this.openClientList();
   },
 
   openClientFromCheckout() {
@@ -443,7 +649,7 @@ Object.assign(POSApp.prototype, {
     if (this.state.selectedOrderStatus === "pendiente" && !client) {
       Toast.error("Elige o registra al cliente: la venta queda debiendo");
       this.updateCheckoutRules();
-      document.getElementById("checkoutClient").focus();
+      document.getElementById("checkoutClientInput").focus();
       return;
     }
     const src = this.checkoutSource || null;
@@ -457,6 +663,10 @@ Object.assign(POSApp.prototype, {
       return;
     }
     const customerName = client ? client.name : src ? src.label : "Cliente";
+    const invoiceName = (document.getElementById("checkoutInvoiceName")?.value || "")
+      .trim()
+      .replace(/\s+/g, " ")
+      .slice(0, 40);
     const total = this.getCartTotal();
     const discount = this.getCartDiscount();
     let pm = this.state.selectedPaymentMethod;
@@ -507,6 +717,7 @@ Object.assign(POSApp.prototype, {
       notes: src ? "" : document.getElementById("orderNotes")?.value || "",
     };
     if (src) sale.table = src.label;
+    if (invoiceName) sale.invoiceName = invoiceName;
     if (sale.status === "pagado") {
       this.state.sales.push(sale);
       Toast.success("Venta registrada");
@@ -536,7 +747,7 @@ Object.assign(POSApp.prototype, {
     document.getElementById("cartCount").textContent = Utils.formatNumber(units);
     if (this.state.cart.length === 0) {
       c.innerHTML =
-        '<div class="empty-state"><i class="fas fa-shopping-basket"></i><p><b>Pedido vacío</b><br>Toca un producto para empezar</p></div>';
+        '<div class="empty-state"><i class="ic ic-shopping-basket"></i><p><b>Pedido vacío</b><br>Toca un producto para empezar</p></div>';
     } else {
       /* Solo las filas nuevas se animan; las que ya estaban solo cambian sus números */
       const before = new Set(
