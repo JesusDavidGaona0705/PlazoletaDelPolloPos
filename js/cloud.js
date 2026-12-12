@@ -22,6 +22,9 @@ const Cloud = (() => {
     cooked: ["chickens", "cooked"],
     fried: ["chickens", "fried"],
     sold: ["totalChickensSold"],
+    /* Pollos vendidos por tipo (2.9.0): asados y broaster, con el mismo signo que «sold» */
+    soldCooked: ["soldCooked"],
+    soldFried: ["soldFried"],
     inv: ["invoiceSeq"],
   };
   const NODES = COLS.concat(["stock", "cfg", "cnt", "meta"]);
@@ -51,6 +54,23 @@ const Cloud = (() => {
     "categories",
     "settings",
   ];
+  /* Qué puede hacer un empleado en cada nodo. Es la misma fuente para las reglas de Firebase
+     (rulesText) y para decidir qué sube este equipo (buildPush):
+       create       → solo crear registros nuevos (no modificar ni borrar)
+       createDelete → crear y borrar, no modificar
+       rw           → leer y escribir
+       none         → solo el administrador escribe */
+  const EMP_MODE = {
+    sales: "create",
+    clients: "create",
+    abonos: "create",
+    pendingSales: "createDelete",
+    activityLog: "createDelete",
+  };
+  const empMode = (n) =>
+    EMP_NODES.indexOf(n) >= 0 ? EMP_MODE[n] || "rw" : "none";
+  /* Una creación rechazada se vuelve a intentar pasado este tiempo (o al reconectar / «Reintentar») */
+  const RETRY_MS = 60000;
   const LABEL = {
     local: "Modo local",
     connecting: "Conectando…",
@@ -115,6 +135,12 @@ const Cloud = (() => {
     notifiedOffline = false,
     errShown = false;
   const inflight = new Set();
+  /* Registros que la nube rechazó (sin permiso): ruta → { h: huella de lo enviado, t: cuándo }.
+     Se conservan en este equipo y se reintentan; no bloquean el resto del nodo. */
+  const rejected = new Map();
+  /* Huella de la forma normalizada (tras clean) de cada registro remoto: ruta → [huella cruda, huella normalizada] */
+  const normCache = new Map();
+  let invDeniedAt = 0;
   const t0 = Date.now();
   const storeId = (() => {
     const c = LS("pos_store_code");
@@ -199,11 +225,49 @@ const Cloud = (() => {
   function setStatus(s, msg) {
     status = s;
     statusMsg = msg || "";
-    const d = document.getElementById("cloudDot");
-    if (d) d.className = "cloud-dot " + s;
-    const b = document.getElementById("cloudBtn");
-    if (b) b.title = "Sincronización: " + LABEL[s];
+    refreshIndicator();
     if (modalOpen()) renderModal();
+  }
+  /* Cambios de este equipo que aún no están en la nube: lo que falta por enviar, lo que se está
+     enviando (sin confirmar) y lo que la nube rechazó. */
+  function pendingInfo() {
+    let pending = 0;
+    try {
+      if (app && app.state && ready && !paused) {
+        pending = Object.keys(buildPush(true).up).length;
+      }
+    } catch (e) {}
+    const busy = new Set();
+    inflight.forEach((u) => u.forEach(([p]) => busy.add(p)));
+    return { pending: pending + busy.size, rejected: rejected.size };
+  }
+  const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+  function pendingText(pi) {
+    const parts = [];
+    if (pi.pending)
+      parts.push(plural(pi.pending, "cambio pendiente", "cambios pendientes") + " de subir");
+    if (pi.rejected)
+      parts.push(
+        plural(pi.rejected, "cambio rechazado", "cambios rechazados") +
+          " por permisos (se guardan en este equipo)",
+      );
+    return parts.join(" · ");
+  }
+  /* Punto del botón ☁️: conectado pero con cambios sin subir no se muestra en verde */
+  function refreshIndicator() {
+    let cls = status,
+      title = "Sincronización: " + LABEL[status];
+    if (status === "online" || status === "offline") {
+      const pi = pendingInfo();
+      if (pi.rejected) cls = "error";
+      else if (pi.pending && status === "online") cls = "connecting";
+      const t = pendingText(pi);
+      if (t) title += " · " + t;
+    }
+    const d = document.getElementById("cloudDot");
+    if (d) d.className = "cloud-dot " + cls;
+    const b = document.getElementById("cloudBtn");
+    if (b) b.title = title;
   }
   function fail(e) {
     const code = (e && (e.code || e.message)) || String(e);
@@ -280,34 +344,83 @@ const Cloud = (() => {
   }
 
   /* ---------- ENVIAR cambios locales ---------- */
-  function buildPush() {
+  /* ¿Este equipo trabaja con las reglas de empleado? (con cuentas y sin ser administrador) */
+  const restricted = () =>
+    !!(app && accountsMode() && app.currentRole !== "admin");
+  /* ¿El usuario NO puede modificar registros que ya existen en esta colección? (lo de la nube manda) */
+  const locked = (c) => restricted() && empMode(c) !== "rw";
+  const inRemote = (p) => {
+    const i = p.indexOf("/");
+    const node = R[p.slice(0, i)];
+    return !!(node && typeof node === "object" && node[p.slice(i + 1)] !== undefined);
+  };
+  /* Un registro rechazado espera RETRY_MS antes de reintentarse, salvo que haya cambiado */
+  function onHold(p, h) {
+    const r = rejected.get(p);
+    if (!r) return false;
+    if (r.h !== h) {
+      rejected.delete(p);
+      return false;
+    }
+    return Date.now() - r.t < RETRY_MS;
+  }
+  /* dry = true: solo cuenta lo que falta por subir (no toca el shadow) */
+  function buildPush(dry) {
     const { ent, num } = flat();
     const up = {},
       undo = [];
-    const setSh = (p, v) => {
-      undo.push([
-        p,
-        Object.prototype.hasOwnProperty.call(shadow, p) ? shadow[p] : undefined,
-      ]);
-      if (v === undefined) delete shadow[p];
-      else shadow[p] = v;
+    const setSh = dry
+      ? () => {}
+      : (p, v) => {
+          undo.push([
+            p,
+            Object.prototype.hasOwnProperty.call(shadow, p) ? shadow[p] : undefined,
+          ]);
+          if (v === undefined) delete shadow[p];
+          else shadow[p] = v;
+        };
+    const emp = restricted();
+    /* Empleado: nada en nodos del administrador; en ventas, clientes y abonos solo registros
+       cuyo id aún no está en la nube (crear, nunca modificar). Así una diferencia de forma o
+       una edición local nunca se manda como «update» que las reglas rechazan. */
+    const mayWrite = (p) => {
+      const top = p.split("/")[0];
+      if (denied.has(top)) return false;
+      if (!emp) return true;
+      const m = empMode(top);
+      if (m === "none") return false;
+      if (m === "rw") return true;
+      return !inRemote(p);
     };
-    const skip = (p) => denied.has(p.split("/")[0]);
+    const mayDelete = (p) => {
+      const top = p.split("/")[0];
+      if (denied.has(top)) return false;
+      if (!emp) return true;
+      const m = empMode(top);
+      return m === "rw" || m === "createDelete";
+    };
+    /* Lo rechazado que ya no existe en este equipo deja de contarse */
+    if (!dry)
+      rejected.forEach((r, p) => {
+        const top = p.split("/")[0];
+        if (COLS.indexOf(top) >= 0 && !(p in ent)) rejected.delete(p);
+      });
     for (const p in ent) {
-      if (skip(p)) continue;
+      if (!mayWrite(p)) continue;
       const h = hash(ent[p]);
       if (shadow[p] !== h) {
+        if (onHold(p, h)) continue;
         up[p] = ent[p];
         setSh(p, h);
       }
     }
     Object.keys(shadow).forEach((p) => {
       const top = p.split("/")[0];
-      if (denied.has(top)) return;
       if (
         (COLS.indexOf(top) >= 0 && !(p in ent)) ||
         (top === "stock" && !(p in num))
       ) {
+        if (!mayDelete(p)) return;
         up[p] = null;
         setSh(p, undefined);
       }
@@ -316,6 +429,8 @@ const Cloud = (() => {
       const v = num[p],
         top = p.split("/")[0];
       if (denied.has(top)) continue;
+      if (emp && empMode(top) === "none") continue;
+      if (onHold(p, "n")) continue;
       if (top === "cfg") {
         if (shadow[p] !== v) {
           up[p] = v;
@@ -324,7 +439,7 @@ const Cloud = (() => {
       } else {
         const sv = shadow[p] || 0;
         if (v !== sv) {
-          up[p] = firebase.database.ServerValue.increment(v - sv);
+          up[p] = dry ? v - sv : firebase.database.ServerValue.increment(v - sv);
           setSh(p, v);
         }
       }
@@ -446,72 +561,123 @@ const Cloud = (() => {
       (e.code === "PERMISSION_DENIED" ||
         /permission_denied/i.test(e.message || ""))
     );
-  function restoreTops(tops) {
-    const only = new Set(tops);
-    reconcile(true, only);
+  /* Vuelve a poner en este equipo la copia de la nube de UN registro (una modificación o un
+     borrado que la nube no permitió). Lo demás del nodo no se toca. */
+  function restoreRecord(c, k) {
+    const S = app.state;
+    const list = Array.isArray(S[c]) ? S[c] : (S[c] = []);
+    const i = list.findIndex((e) => key(e.id) === k);
+    const str = (R[c] || {})[k];
+    let e = null;
+    try {
+      e = str !== undefined ? clean(c, JSON.parse(str)) : null;
+    } catch (x) {}
+    if (!e) return;
+    if (c === "products") e.stock = i >= 0 ? list[i].stock : e.stock || 0;
+    if (i >= 0) list[i] = e;
+    else list.push(e);
+    S[c] = sortCol(c, list);
+    shadow[c + "/" + k] = hash(ser(e, c));
+    app.persistLocal();
+    if (app.currentRole) app.render();
   }
-  async function splitSend(up, undo) {
+  function noteRejected() {
+    if (deniedNotified || !rejected.size) return;
+    deniedNotified = true;
+    Toast.warning(
+      "La nube no aceptó " +
+        plural(rejected.size, "cambio", "cambios") +
+        " (tu cuenta no tiene permiso). Se guardan en este equipo y se reintentan.",
+    );
+  }
+  /* La nube rechazó esta ruta. Una creación se conserva y se reintenta luego; una modificación
+     o un borrado no permitidos se deshacen trayendo la copia de la nube de ese registro. */
+  function onRejected(p, v, undo) {
+    revert(undo.filter(([q]) => q === p));
+    const i = p.indexOf("/"),
+      top = p.slice(0, i),
+      k = p.slice(i + 1);
+    if (COLS.indexOf(top) >= 0) {
+      if (inRemote(p)) {
+        restoreRecord(top, k);
+        rejected.delete(p);
+      } else if (v !== null) rejected.set(p, { h: hash(v), t: Date.now() });
+    } else rejected.set(p, { h: "n", t: Date.now() });
+  }
+  /* Envía un grupo; si la nube lo rechaza por permisos lo parte en mitades hasta aislar el
+     registro rechazado (un update de varias rutas es todo o nada en Firebase). */
+  async function sendPart(part, undo) {
+    const keys = Object.keys(part);
+    if (!keys.length) return;
+    try {
+      await ref.update(part);
+      lastSync = Date.now();
+      keys.forEach((k) => rejected.delete(k));
+    } catch (e) {
+      if (!isDenied(e)) {
+        revert(undo.filter(([p]) => keys.indexOf(p) >= 0));
+        fail(e);
+        return;
+      }
+      if (keys.length === 1) {
+        onRejected(keys[0], part[keys[0]], undo);
+        return;
+      }
+      const half = Math.ceil(keys.length / 2);
+      const pick = (ks) => ks.reduce((o, k) => ((o[k] = part[k]), o), {});
+      await sendPart(pick(keys.slice(0, half)), undo);
+      await sendPart(pick(keys.slice(half)), undo);
+    }
+  }
+  async function sendAll(up, undo) {
+    try {
+      await ref.update(up);
+      lastSync = Date.now();
+      Object.keys(up).forEach((k) => rejected.delete(k));
+      return;
+    } catch (e) {
+      if (!isDenied(e)) {
+        revert(undo);
+        fail(e);
+        return;
+      }
+    }
     const groups = {};
     Object.keys(up).forEach((k) => {
       const t = k.split("/")[0];
       (groups[t] = groups[t] || {})[k] = up[k];
     });
-    for (const top of Object.keys(groups)) {
-      const keys = Object.keys(groups[top]);
-      try {
-        await ref.update(groups[top]);
-        lastSync = Date.now();
-      } catch (e) {
-        revert(undo.filter(([p]) => keys.indexOf(p) >= 0));
-        if (isDenied(e)) {
-          denied.add(top);
-          restoreTops([top]);
-          if (!deniedNotified) {
-            deniedNotified = true;
-            Toast.warning(
-              "Algunos cambios no se guardaron en la nube: tu cuenta no tiene permiso",
-            );
-          }
-        } else fail(e);
-      }
-    }
+    for (const top of Object.keys(groups)) await sendPart(groups[top], undo);
+    noteRejected();
   }
   function push() {
     if (!ready || paused || !ref) return;
     const { up, undo } = buildPush();
-    if (!Object.keys(up).length) return;
+    if (!Object.keys(up).length) {
+      refreshIndicator();
+      return;
+    }
     inflight.add(undo);
     pendingWrites++;
     persistShadow();
-    ref
-      .update(up)
-      .then(() => {
-        lastSync = Date.now();
-      })
-      .catch((e) => {
-        if (isDenied(e) && Object.keys(up).length > 1)
-          return splitSend(up, undo);
-        revert(undo);
-        if (isDenied(e)) {
-          const t = Object.keys(up)[0].split("/")[0];
-          denied.add(t);
-          restoreTops([t]);
-          Toast.warning(
-            "Algunos cambios no se guardaron en la nube: tu cuenta no tiene permiso",
-          );
-        } else fail(e);
-      })
+    refreshIndicator();
+    sendAll(up, undo)
+      .catch((e) => fail(e))
       .then(() => {
         inflight.delete(undo);
         writeShadow(); /* guardar ya: si la app se cierra, no se vuelve a aplicar el cambio */
         pendingWrites--;
+        refreshIndicator();
         if (modalOpen()) renderModal();
+        /* Si llegaron cambios mientras se enviaba, se revisan ahora */
+        if (first) queuePull();
       });
   }
   /* Reserva el siguiente número de factura en la nube con una transacción (atómica entre cajas).
      Devuelve el número, o null si no hay conexión/permiso (la app usa entonces uno provisional). */
   async function reserveInvoice(floor) {
     if (!ready || !ref || status !== "online" || denied.has("cnt")) return null;
+    if (Date.now() - invDeniedAt < RETRY_MS) return null;
     try {
       const res = await withTimeout(
         ref.child("cnt/inv").transaction((v) => Math.max(+v || 0, +floor || 0) + 1),
@@ -524,7 +690,8 @@ const Cloud = (() => {
       persistShadow();
       return n;
     } catch (e) {
-      if (isDenied(e)) denied.add("cnt");
+      /* Sin permiso: número provisional por un rato (los demás contadores siguen subiendo) */
+      if (isDenied(e)) invDeniedAt = Date.now();
       return null;
     }
   }
@@ -536,12 +703,31 @@ const Cloud = (() => {
   }
 
   /* ---------- RECIBIR cambios remotos ---------- */
+  /* Huella de un registro remoto en la forma que queda en este equipo (después de clean).
+     El shadow guarda esta huella: así la normalización (p. ej. abonado: 0) nunca parece un
+     cambio local que haya que subir. */
+  function remoteHash(c, k, str) {
+    const p = c + "/" + k,
+      rh = hash(str),
+      m = normCache.get(p);
+    if (m && m[0] === rh) return m[1];
+    let nh = rh;
+    try {
+      const e = clean(c, JSON.parse(str));
+      if (e) nh = hash(ser(e, c));
+    } catch (x) {}
+    normCache.set(p, [rh, nh]);
+    return nh;
+  }
   function reconcile(adopt, only) {
     prep();
     const S = app.state;
     let changed = false,
       newSales = 0;
     const want = (n) => !readDenied.has(n) && (!only || only.has(n));
+    /* Rutas que este equipo está enviando: se revisan cuando la nube confirme */
+    const busy = new Set();
+    inflight.forEach((u) => u.forEach(([p]) => busy.add(p)));
     COLS.forEach((c) => {
       if (!want(c)) return;
       const rm = R[c] || {};
@@ -550,8 +736,10 @@ const Cloud = (() => {
         for (const k in rm) {
           try {
             const ce = clean(c, JSON.parse(rm[k]));
-            if (ce) out.push(ce);
-            shadow[c + "/" + k] = hash(rm[k]);
+            if (ce) {
+              out.push(ce);
+              shadow[c + "/" + k] = hash(ser(ce, c));
+            }
           } catch (e) {}
         }
         Object.keys(shadow).forEach((p) => {
@@ -579,12 +767,17 @@ const Cloud = (() => {
       const list = S[c],
         byKey = new Map(list.map((e) => [key(e.id), e]));
       let lc = false;
+      /* Empleado en ventas, pendientes, clientes, abonos y nodos del admin: no puede modificar lo
+         que ya está en la nube, así que la copia de la nube manda (también si aquí difiere). */
+      const lk = locked(c);
       for (const k in rm) {
         const str = rm[k],
-          sR = hash(str),
           p = c + "/" + k,
           sS = shadow[p];
-        if (sR === sS) continue;
+        if (busy.has(p)) continue;
+        const sR = remoteHash(c, k, str);
+        const loc = byKey.get(k);
+        if (sR === sS && !(lk && loc && hash(ser(loc, c)) !== sR)) continue;
         let e;
         try {
           e = clean(c, JSON.parse(str));
@@ -592,16 +785,15 @@ const Cloud = (() => {
           continue;
         }
         if (!e) continue;
-        const loc = byKey.get(k);
         if (!loc) {
           list.push(e);
           byKey.set(k, e);
           lc = true;
+          if ((c === "sales" || c === "pendingSales") && sS === undefined) newSales++;
           shadow[p] = sR;
-          if (c === "sales" || c === "pendingSales") newSales++;
         } else {
           const sL = hash(ser(loc, c));
-          if (sL === sS) {
+          if (sL !== sR && (sL === sS || lk)) {
             if (c === "products") e.stock = loc.stock;
             list[list.indexOf(loc)] = e;
             byKey.set(k, e);
@@ -613,9 +805,11 @@ const Cloud = (() => {
       Object.keys(shadow).forEach((p) => {
         if (p.indexOf(c + "/") !== 0) return;
         const k = p.slice(c.length + 1);
-        if (k in rm) return;
+        if (k in rm || busy.has(p)) return;
         const loc = byKey.get(k);
-        if (loc && hash(ser(loc, c)) === shadow[p]) {
+        /* Se borró en la nube: aquí se quita si no se cambió desde la última sincronización
+           (o, para un empleado, siempre: no puede conservar una versión distinta) */
+        if (loc && (hash(ser(loc, c)) === shadow[p] || lk)) {
           list.splice(list.indexOf(loc), 1);
           byKey.delete(k);
           lc = true;
@@ -633,6 +827,7 @@ const Cloud = (() => {
       S.products.forEach((p) => {
         const k = key(p.id),
           path = "stock/" + k;
+        if (!adopt && busy.has(path)) return;
         let rv = rs[k];
         if (rv === undefined) {
           if (p.stock == null) p.stock = 0;
@@ -656,6 +851,7 @@ const Cloud = (() => {
     if (want("cnt"))
       Object.keys(CNT).forEach((k) => {
         if (rc[k] === undefined) return;
+        if (!adopt && busy.has("cnt/" + k)) return;
         const rv = +rc[k],
           sv = shadow["cnt/" + k],
           cur = +getPath(S, CNT[k]) || 0;
@@ -759,6 +955,26 @@ const Cloud = (() => {
       reconcile(true);
     } else reconcile(false);
     ready = true;
+    /* Recuperación: ventas, pendientes, clientes o abonos de este equipo que nunca llegaron a la
+       nube (no están allá ni se sincronizaron antes) se suben ahora como registros nuevos. */
+    if (hasShadow) {
+      const lost = ["sales", "pendingSales", "clients", "abonos"].reduce(
+        (n, c) =>
+          n +
+          (S[c] || []).filter((e) => {
+            const p = c + "/" + key(e.id);
+            return !inRemote(p) && shadow[p] === undefined;
+          }).length,
+        0,
+      );
+      if (lost)
+        Toast.info(
+          "Subiendo a la nube " +
+            (lost === 1
+              ? "1 registro de este equipo que no había llegado"
+              : lost + " registros de este equipo que no habían llegado"),
+        );
+    }
     setStatus(connected ? "online" : "offline");
     schedulePush();
   }
@@ -797,6 +1013,8 @@ const Cloud = (() => {
         Toast.success("Conexión restablecida");
       }
       if (ready) {
+        /* Al reconectar se reintenta también lo que la nube había rechazado */
+        rejected.clear();
         setStatus("online");
         schedulePush();
       } else if (!paused && status !== "error") setStatus("connecting");
@@ -1737,9 +1955,11 @@ const Cloud = (() => {
       $id: { ".write": "(" + A + ") || (" + S + " && " + cond + ")" },
     });
     EMP_NODES.forEach((n) => {
-      /* Ventas, clientes y abonos: el empleado solo crea; corregir o borrar es del administrador */
-      if (n === "sales" || n === "clients" || n === "abonos") node[n] = only("!data.exists()");
-      else if (n === "pendingSales" || n === "activityLog")
+      /* Misma tabla que usa la app al subir (empMode): ventas, clientes y abonos solo crear;
+         pendientes y bitácora crear y borrar; lo demás leer y escribir */
+      const m = empMode(n);
+      if (m === "create") node[n] = only("!data.exists()");
+      else if (m === "createDelete")
         node[n] = only("(!data.exists() || !newData.exists())");
       else node[n] = { ".read": S, ".write": S };
     });
@@ -1782,12 +2002,30 @@ const Cloud = (() => {
           .join("")
       : '<div class="sync-dev">—</div>';
     const acc = accountsMode();
+    const pi = pendingInfo();
+    const pText = pendingText(pi);
+    const dotCls =
+      pi.rejected && (status === "online" || status === "offline")
+        ? "error"
+        : pi.pending && status === "online"
+          ? "connecting"
+          : status;
     let h =
       '<div class="sync-status"><span class="cloud-dot ' +
-      status +
+      dotCls +
       ' static"></span><b>' +
-      LABEL[status] +
+      (status === "online" && pText ? "Conectado · con cambios sin subir" : LABEL[status]) +
       "</b></div>" +
+      (pText
+        ? '<p class="sync-note" style="color:' +
+          (pi.rejected ? "var(--danger,#ef4444)" : "var(--warning,#f59e0b)") +
+          '"><i class="ic ic-triangle-alert"></i> ' +
+          esc(pText) +
+          (pi.rejected
+            ? ". Revisa que estén pegadas las reglas de Firebase actuales y pulsa «Reintentar»."
+            : "") +
+          "</p>"
+        : "") +
       (statusMsg ? '<p class="sync-note">' + esc(statusMsg) + "</p>" : "") +
       (permNote
         ? '<p class="sync-note" style="color:var(--warning,#f59e0b)"><i class="ic ic-triangle-alert"></i> ' +
@@ -1802,10 +2040,16 @@ const Cloud = (() => {
           `). Si tus reglas exigen sesión, actívalo en Firebase → Authentication → Método de acceso → Anónimo.</p>`
         : "") +
       '<p class="sync-note">' +
-      (lastSync
-        ? "Última sincronización: " +
-          new Date(lastSync).toLocaleTimeString("es-CO")
-        : "Aún sin sincronizar") +
+      (pi.pending || pi.rejected
+        ? "Sincronización incompleta" +
+          (lastSync
+            ? " · último intercambio con la nube: " +
+              new Date(lastSync).toLocaleTimeString("es-CO")
+            : "")
+        : lastSync
+          ? "Última sincronización: " +
+            new Date(lastSync).toLocaleTimeString("es-CO")
+          : "Aún sin sincronizar") +
       (pendingWrites ? " · enviando…" : "") +
       "</p>" +
       '<div class="form-group"><label class="form-label">Dispositivos conectados (' +
@@ -2004,11 +2248,21 @@ const Cloud = (() => {
   }
   function openModal() {
     if (!(app && app.currentRole === "admin")) {
-      Toast.info(
+      const pi = pendingInfo();
+      const t = pendingText(pi);
+      const msg =
         "Sincronización: " +
-          LABEL[status] +
-          (devices.length ? " · " + devices.length + " dispositivo(s)" : ""),
-      );
+        LABEL[status] +
+        (t ? " · " + t : "") +
+        (devices.length ? " · " + devices.length + " dispositivo(s)" : "");
+      if (pi.pending || pi.rejected) Toast.warning(msg);
+      else Toast.info(msg);
+      /* Tocar ☁️ también vuelve a intentar subir lo rechazado */
+      if (pi.rejected) {
+        rejected.clear();
+        deniedNotified = false;
+        schedulePush();
+      }
       return;
     }
     app.showModal("syncModal");
@@ -2061,6 +2315,8 @@ const Cloud = (() => {
     errShown = false;
     deniedNotified = false;
     denied.clear();
+    rejected.clear();
+    invDeniedAt = 0;
     if (status === "error" || status === "paused") setStatus("connecting");
     readStaff().then(() => {
       if (!first) onRemote();
@@ -2130,6 +2386,7 @@ const Cloud = (() => {
       devices: devices.length,
       shadow: Object.keys(shadow).length,
       pendingWrites,
+      ...pendingInfo(),
     }),
   };
 })();

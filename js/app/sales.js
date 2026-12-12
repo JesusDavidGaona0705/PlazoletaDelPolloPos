@@ -39,6 +39,11 @@ Object.assign(POSApp.prototype, {
     return s.number ? String(s.number).padStart(6, "0") : "sin número";
   },
 
+  /* Nombre que se muestra de una venta: el que se escribió para la factura o, si no, el cliente */
+  saleName(s) {
+    return (s && (s.invoiceName || s.customer)) || "Cliente";
+  },
+
   /* Cobrar un pendiente (fiado): pregunta cómo pagó para que la caja cuadre. Si ya tiene abonos,
      se cobra solo el saldo. */
   markAsPaid(sid) {
@@ -397,7 +402,7 @@ Object.assign(POSApp.prototype, {
       <div
         style="font-size:.7rem;color:var(--tx2)">Cliente</div>
       <div
-        style="font-size:1rem;font-weight:700">${Utils.sanitizeInput(s.customer)}</div>${s.invoiceName ? `<div style="font-size:.75rem;color:var(--tx2);margin-top:.15rem">Nombre en la factura: ${Utils.sanitizeInput(s.invoiceName)}</div>` : ""}<div style="font-size:.7rem;color:var(--tx2);margin-top:.15rem">${Utils.formatDateFull(s.timestamp)}</div>
+        style="font-size:1rem;font-weight:700">${Utils.sanitizeInput(this.saleName(s))}</div>${s.invoiceName && s.invoiceName !== s.customer ? `<div style="font-size:.75rem;color:var(--tx2);margin-top:.15rem">Cliente registrado: ${Utils.sanitizeInput(s.customer || "Cliente")}</div>` : ""}<div style="font-size:.7rem;color:var(--tx2);margin-top:.15rem">Factura ${Utils.sanitizeInput(this.saleNumberText(s))}</div><div style="font-size:.7rem;color:var(--tx2);margin-top:.15rem">${Utils.formatDateFull(s.timestamp)}</div>
       </div>
       <div style="margin-bottom:.6rem">
       <div
@@ -466,11 +471,30 @@ Object.assign(POSApp.prototype, {
   },
 
   showAllSales() {
+    const q = document.getElementById("allSalesSearch");
+    if (q) q.value = "";
+    this.renderAllSales();
+    this.showModal("allSalesModal");
+  },
+
+  /* ¿La venta coincide con lo buscado? Nombre en la factura, cliente o número (sin tildes) */
+  saleMatches(s, nq) {
+    if (!nq) return true;
+    const num = s.number ? String(s.number) : "";
+    return [s.invoiceName, s.customer, num, num ? this.saleNumberText(s) : ""].some((v) =>
+      this.normText(v).includes(nq),
+    );
+  },
+
+  renderAllSales() {
     const c = document.getElementById("allSalesList");
-    const all = [...this.state.sales].reverse();
+    const qi = document.getElementById("allSalesSearch");
+    const nq = this.normText(qi ? qi.value : "").trim();
+    const all = [...this.state.sales].reverse().filter((s) => this.saleMatches(s, nq));
     if (all.length === 0) {
-      c.innerHTML =
-        '<div class="empty-state"><i class="ic ic-receipt"></i><p>Sin ventas</p></div>';
+      c.innerHTML = nq
+        ? '<div class="empty-state"><i class="ic ic-search"></i><p>Ninguna venta coincide</p></div>'
+        : '<div class="empty-state"><i class="ic ic-receipt"></i><p>Sin ventas</p></div>';
     } else {
       c.innerHTML = all
         .map(
@@ -481,7 +505,7 @@ Object.assign(POSApp.prototype, {
               <div
                 class="sale-info"
                 style="flex:1;min-width:0">
-              <div class="sale-id">${Utils.sanitizeInput(s.customer)}</div><div class="sale-details">${Utils.formatDate(s.timestamp)} • ${Utils.formatNumber(s.items.length)} items</div><div style="font-size:.65rem;color:var(--tx2);margin-top:.15rem">${s.items
+              <div class="sale-id">${Utils.sanitizeInput(this.saleName(s))}</div><div class="sale-details">No. ${Utils.sanitizeInput(this.saleNumberText(s))} • ${Utils.formatDate(s.timestamp)} • ${Utils.formatNumber(s.items.length)} items</div><div style="font-size:.65rem;color:var(--tx2);margin-top:.15rem">${s.items
                 .slice(0, 2)
                 .map((i) => `${Utils.sanitizeInput(i.name)}×${i.quantity}`)
                 .join(", ")}</div>
@@ -492,11 +516,10 @@ Object.assign(POSApp.prototype, {
                 <div
                     style="display:flex;gap:.25rem">
                 <button class="btn btn-outline btn-sm"
-                  onclick="app.showSaleDetail('${s.id}',false)" style="min-height:32px"><i class="ic ic-eye"></i></button>${this.currentRole === "admin" ? `<button class="btn btn-primary btn-sm" onclick="app.requestEditSale('${s.id}',false)" style="min-height:32px"><i class="ic ic-pencil"></i></button><button class="btn btn-danger btn-sm" onclick="app.requestDeleteSale('${s.id}',false)" style="min-height:32px" title="Eliminar factura"><i class="ic ic-trash-2"></i></button>` : ""}</div></div></div>`,
+                  onclick="app.showSaleDetail('${Utils.sanitizeInput(s.id)}',false)" style="min-height:32px" aria-label="Ver venta"><i class="ic ic-eye"></i></button>${this.currentRole === "admin" ? `<button class="btn btn-primary btn-sm" onclick="app.requestEditSale('${Utils.sanitizeInput(s.id)}',false)" style="min-height:32px" aria-label="Editar venta"><i class="ic ic-pencil"></i></button><button class="btn btn-danger btn-sm" onclick="app.requestDeleteSale('${Utils.sanitizeInput(s.id)}',false)" style="min-height:32px" title="Eliminar factura" aria-label="Eliminar factura"><i class="ic ic-trash-2"></i></button>` : ""}</div></div></div>`,
         )
         .join("");
     }
-    this.showModal("allSalesModal");
   },
 
   printAllSales() {
@@ -505,7 +528,7 @@ Object.assign(POSApp.prototype, {
     const metodo = (p) =>
       ({ efectivo: "Efectivo", transferencia: "Transferencia", mixto: "Mixto" })[p] || p;
     const body = `<table><thead><tr><th>Hora</th><th>Cliente</th><th class="r">Productos</th><th>Método</th><th class="r">Total</th></tr></thead>
-<tbody>${all.map((s) => `<tr><td>${Utils.formatDate(s.timestamp)}</td><td>${Utils.sanitizeInput(s.customer)}</td><td class="r">${s.items.length}</td><td>${metodo(s.paymentMethod)}</td><td class="r">${m(s.total)}</td></tr>`).join("") || '<tr><td colspan="5">Sin ventas</td></tr>'}</tbody></table>
+<tbody>${all.map((s) => `<tr><td>${Utils.formatDate(s.timestamp)}</td><td>${Utils.sanitizeInput(this.saleName(s))}</td><td class="r">${s.items.length}</td><td>${metodo(s.paymentMethod)}</td><td class="r">${m(s.total)}</td></tr>`).join("") || '<tr><td colspan="5">Sin ventas</td></tr>'}</tbody></table>
 <div class="tot"><span>Total</span><b>${m(all.reduce((t, s) => t + s.total, 0))}</b></div>`;
     this.openReportWindow(
       this.reportDoc(
@@ -523,7 +546,7 @@ Object.assign(POSApp.prototype, {
       .forEach((s) =>
         rows.push([
           new Date(s.timestamp).toLocaleString("es-CO"),
-          s.customer,
+          this.saleName(s),
           s.items.length,
           s.paymentMethod,
           s.total,
@@ -544,7 +567,7 @@ Object.assign(POSApp.prototype, {
     c.innerHTML = r
       .map(
         (s) =>
-          `<div class="sale-item"><div class="sale-info"><div class="sale-id">${Utils.sanitizeInput(s.customer)}</div><div class="sale-details">${Utils.formatDate(s.timestamp)} • ${Utils.formatNumber(s.items.length)} items <span class="status-badge status-${s.status === "pagado" ? "paid" : "pending"}">${s.status === "pagado" ? "Pagado" : "Pendiente"}</span></div></div><div class="sale-amount">${Utils.formatCurrency(s.total)}</div></div>`,
+          `<div class="sale-item"><div class="sale-info"><div class="sale-id">${Utils.sanitizeInput(this.saleName(s))}</div><div class="sale-details">${Utils.formatDate(s.timestamp)} • ${Utils.formatNumber(s.items.length)} items <span class="status-badge status-${s.status === "pagado" ? "paid" : "pending"}">${s.status === "pagado" ? "Pagado" : "Pendiente"}</span></div></div><div class="sale-amount">${Utils.formatCurrency(s.total)}</div></div>`,
       )
       .join("");
   },
@@ -901,7 +924,7 @@ Object.assign(POSApp.prototype, {
     this.saveState();
     this.render();
     if (document.getElementById("allSalesModal").classList.contains("active"))
-      this.showAllSales();
+      this.renderAllSales();
     Toast.success("Factura eliminada");
   },
 });

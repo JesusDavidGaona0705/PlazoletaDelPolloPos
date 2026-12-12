@@ -212,6 +212,8 @@ Object.assign(POSApp.prototype, {
       usageHistory: this.state.usageHistory,
       mermas: this.state.mermas,
       totalChickensSold: this.state.totalChickensSold,
+      soldCooked: this.state.soldCooked || 0,
+      soldFried: this.state.soldFried || 0,
       cashFund: this.state.cashFund || 0,
       arqueosDia: this.state.arqueos.filter(
         (e) => (e.timestamp || 0) >= Utils.now() - 864e5,
@@ -239,8 +241,11 @@ Object.assign(POSApp.prototype, {
     this.state.chickens = { raw: lr, cooked: lc, fried: lf };
     this.state.usageHistory = [];
     this.state.totalChickensSold = 0;
+    this.state.soldCooked = 0;
+    this.state.soldFried = 0;
     this.state.cashFund = 0;
     this.ventasDesgloseOpen = false;
+    this.pollosDesgloseOpen = false;
     this.hideModal("resetDayModal");
     document.getElementById("resetPassword").value = "";
     this.saveState();

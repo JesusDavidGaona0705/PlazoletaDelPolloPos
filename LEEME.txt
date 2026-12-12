@@ -1,4 +1,4 @@
-LA PLAZOLETA DEL POLLO - POS  (versión 2.8.0)
+LA PLAZOLETA DEL POLLO - POS  (versión 2.9.0)
 =============================================
 
 CONTENIDO DE ESTA CARPETA
@@ -224,6 +224,33 @@ CAMBIOS 2.7.0 (factura en una hoja, vista previa del enlace y varias cajas)
   - REGLAS DE FIREBASE NUEVAS: pega firebase-reglas-2-con-cuentas.json en Firebase → Realtime Database
     → Reglas → Publicar. Los empleados ya no pueden modificar ni borrar ventas ni clientes (solo
     crearlos); cobrar un fiado y las mesas siguen funcionando. Hasta que las pegues todo sigue como antes.
+
+CAMBIOS 2.9.0 (ventas de empleados que no llegaban, pollos vendidos por tipo, medio pollo broaster)
+  - ARREGLADO: las ventas de un empleado no le llegaban al administrador. Causa: al recibir una venta
+    del admin, el equipo del empleado intentaba reescribirla (solo por diferencias de formato), Firebase
+    lo rechazaba con razón (los empleados solo crean ventas) y la app dejaba de subir TODAS las ventas
+    de ese equipo por el resto de la sesión, mostrando igual «Conectado». Al reabrir podía hasta borrar
+    del equipo la venta propia. Ahora:
+      · el empleado solo sube ventas, clientes y abonos que todavía no están en la nube; nunca reescribe
+        los que ya están (lo de la nube manda en ese caso);
+      · si la nube rechaza un registro, solo ese queda guardado en el equipo y se reintenta (cada minuto,
+        al reconectar, con «Reintentar» o al tocar ☁️); los demás siguen subiendo;
+      · el botón ☁️ dice la verdad: «N cambios pendientes de subir» o «N cambios rechazados por permisos»;
+        «Última sincronización» solo aparece si no queda nada pendiente;
+      · al abrir esta versión, las ventas, pendientes, clientes y abonos que quedaron atascados en un
+        equipo se suben solos una vez (aviso «Subiendo a la nube N registros…»), sin duplicar.
+    No hay que pegar reglas nuevas: las de firebase-reglas-2-con-cuentas.json siguen siendo las mismas.
+  - Inicio → «Pollos vendidos»: se toca y se abre el desglose Asados / Broaster (como «Ventas de hoy»).
+    Se cuenta desde esta versión; lo vendido antes de actualizar aparece como «sin desglose». Se
+    comparte entre cajas (cnt/soldCooked y cnt/soldFried), se ajusta al editar o anular una venta, se
+    reinicia al cerrar el día y queda en el archivo del día y en el reporte impreso.
+  - «Freír broaster»: elegir Pollo entero (9 piezas), Medio pollo de 4 piezas o Medio pollo de 5 piezas
+    y la cantidad. El medio pollo descuenta ½ crudo; los crudos con fracción se ven como «7 ½». La
+    bitácora dice qué se frió. Ojo: si se vende broaster sin piezas fritas, la app sigue friendo un crudo
+    entero sola (con ½ crudo quedarían −½).
+  - Historial de ventas: cada venta muestra el «Nombre en la factura» (o el cliente si no tiene) y su
+    número; nuevo buscador por nombre, cliente o número (sin importar tildes). También en ventas
+    recientes, detalle, impresión del historial y CSV.
 
 CAMBIOS 2.8.0 (cobro, deudas con abonos, sesión y salida)
   - Errores visibles: el título de la mesa ya no muestra código; el botón «Enviar a …» recorta los

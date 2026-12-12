@@ -266,11 +266,13 @@ Object.assign(POSApp.prototype, {
   applySaleInventory(items, dir) {
     const used = { raw: 0, cooked: 0, fried: 0 }; /* fried va en PIEZAS */
     let sold = 0; /* pollos vendidos (enteros y fracciones) */
+    const soldBy = { cooked: 0, fried: 0 }; /* asados y broaster por separado */
     items.forEach((i) => {
       const info = this.itemChickenInfo(i);
       if (info) {
         used[info.source] += this.sourceNeed(info.source, info.units) * i.quantity;
         sold += info.units * i.quantity;
+        if (info.source in soldBy) soldBy[info.source] += info.units * i.quantity;
         return;
       }
       const p = this.state.products.find((x) => x.id === i.productId);
@@ -303,6 +305,15 @@ Object.assign(POSApp.prototype, {
     this.state.totalChickensSold = Math.max(
       0,
       (this.state.totalChickensSold || 0) - dir * sold,
+    );
+    /* Mismo signo que el total: vender suma, anular o quitar resta (se sincronizan en cnt) */
+    this.state.soldCooked = Math.max(
+      0,
+      (this.state.soldCooked || 0) - dir * soldBy.cooked,
+    );
+    this.state.soldFried = Math.max(
+      0,
+      (this.state.soldFried || 0) - dir * soldBy.fried,
     );
     return used;
   },

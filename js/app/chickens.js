@@ -2,6 +2,13 @@
    Un pollo crudo se fríe y rinde 9 piezas (PIECES_PER_CHICKEN). */
 
 const POLLO_SOURCES = ["raw", "cooked", "fried"];
+/* Qué se puede freír: un pollo entero (9 piezas) o medio pollo, que sale de 4 o de 5 piezas
+   (las dos mitades de un pollo suman 9). raw = crudos que gasta cada uno. */
+const FRY_KINDS = {
+  whole: { raw: 1, pieces: PIECES_PER_CHICKEN, one: "pollo entero", many: "pollos enteros" },
+  half4: { raw: 0.5, pieces: 4, one: "medio pollo de 4 piezas", many: "medios pollos de 4 piezas" },
+  half5: { raw: 0.5, pieces: PIECES_PER_CHICKEN - 4, one: "medio pollo de 5 piezas", many: "medios pollos de 5 piezas" },
+};
 /* Cantidad con su unidad: las piezas fritas se cuentan una a una; lo demás, en pollos */
 const qtyText = (source, q) =>
   source === "fried"
@@ -129,7 +136,7 @@ Object.assign(POSApp.prototype, {
     Toast.success(`${Utils.formatChickens(q)} cocinados`);
   },
 
-  /* ---------- freír broaster: crudo → 9 piezas fritas ---------- */
+  /* ---------- freír broaster: crudo → piezas fritas (entero 9, medio 4 o 5) ---------- */
 
   openFryModal() {
     const ch = this.state.chickens;
@@ -139,44 +146,70 @@ Object.assign(POSApp.prototype, {
       ch.fried || 0,
     );
     document.getElementById("fryQuantity").value = "1";
-    this.updateFryPreview();
+    this.setFryKind("whole");
     this.showModal("fryModal");
     setTimeout(() => document.getElementById("fryQuantity")?.select(), 80);
   },
 
-  updateFryPreview() {
+  setFryKind(kind) {
+    this._fryKind = FRY_KINDS[kind] ? kind : "whole";
+    document
+      .querySelectorAll("#fryKinds .fry-kind-btn")
+      .forEach((b) => b.classList.toggle("active", b.dataset.kind === this._fryKind));
+    const lab = document.getElementById("fryQuantityLabel");
+    if (lab)
+      lab.textContent =
+        this._fryKind === "whole" ? "¿Cuántos pollos enteros?" : "¿Cuántos medios pollos?";
+    this.updateFryPreview();
+  },
+
+  /* Cantidad escrita (entera, 1 o más) o 0 si no es válida */
+  fryCount() {
     const q = Utils.parseQty(document.getElementById("fryQuantity").value);
-    document.getElementById("fryPreview").textContent =
-      q >= 1
-        ? `+${Utils.formatNumber(Math.round(q) * PIECES_PER_CHICKEN)} piezas fritas`
-        : "";
+    return q >= 1 && Math.abs(q - Math.round(q)) < 1e-9 ? Math.round(q) : 0;
+  },
+
+  updateFryPreview() {
+    const k = FRY_KINDS[this._fryKind] || FRY_KINDS.whole;
+    const n = this.fryCount();
+    document.getElementById("fryPreview").textContent = n
+      ? `+${Utils.formatNumber(n * k.pieces)} piezas fritas · −${Utils.formatChickens(n * k.raw)} ${n * k.raw <= 1 ? "crudo" : "crudos"}`
+      : "";
   },
 
   confirmFry() {
-    const q = Utils.parseQty(document.getElementById("fryQuantity").value);
-    if (!(q >= 1) || Math.abs(q - Math.round(q)) > 1e-9) {
-      Toast.error("Escribe cuántos pollos enteros se frieron (1, 2, 3…)");
+    const kind = FRY_KINDS[this._fryKind] ? this._fryKind : "whole";
+    const k = FRY_KINDS[kind];
+    const n = this.fryCount();
+    if (!n) {
+      Toast.error(
+        kind === "whole"
+          ? "Escribe cuántos pollos enteros se frieron (1, 2, 3…)"
+          : "Escribe cuántos medios pollos se frieron (1, 2, 3…)",
+      );
       return;
     }
-    const n = Math.round(q);
+    const rawUsed = n * k.raw;
+    const pieces = n * k.pieces;
     const ch = this.state.chickens;
     if (
-      n > (ch.raw || 0) + 1e-9 &&
+      rawUsed > (ch.raw || 0) + 1e-9 &&
       !confirm(
-        `Solo hay ${Utils.formatChickens(ch.raw || 0)} crudos. ¿Freír ${n} de todos modos?`,
+        `Solo hay ${Utils.formatChickens(ch.raw || 0)} crudos y esto gasta ${Utils.formatChickens(rawUsed)}. ¿Freír de todos modos?`,
       )
     )
       return;
-    ch.raw = (ch.raw || 0) - n;
-    ch.fried = (ch.fried || 0) + n * PIECES_PER_CHICKEN;
+    /* Redondeo a milésimas para que ½ + ½ dé exactamente 1 (sin restos de coma flotante) */
+    ch.raw = Math.round(((ch.raw || 0) - rawUsed) * 1000) / 1000;
+    ch.fried = (ch.fried || 0) + pieces;
     this.hideModal("fryModal");
     this.saveState();
     this.render();
-    const plural = n === 1 ? "" : "s";
+    const what = `${n} ${n === 1 ? k.one : k.many}`;
     this.logActivity(
-      `Fritos ${n} pollo${plural} broaster (+${n * PIECES_PER_CHICKEN} piezas)`,
+      `Fritos ${what} broaster (+${pieces} piezas, −${Utils.formatChickens(rawUsed)} ${rawUsed <= 1 ? "crudo" : "crudos"})`,
     );
-    Toast.success(`${n} pollo${plural} fritos: +${n * PIECES_PER_CHICKEN} piezas`);
+    Toast.success(`Fritos ${what}: +${pieces} piezas`);
   },
 
   /* ---------- mermas ---------- */
