@@ -278,7 +278,8 @@ Object.assign(POSApp.prototype, {
         let px = rc ? Math.ceil(rc.getBoundingClientRect().height) : 0;
         /* Si no se encontró el bloque, medir todo el documento (nunca dejar la página mínima) */
         if (!px) px = Math.ceil(d.documentElement.scrollHeight || d.body.scrollHeight || 0);
-        const mm = Math.max(40, Math.ceil((px * 25.4) / 96) + 2);
+        /* El alto siempre mayor que el ancho: si no, el navegador pone la hoja horizontal */
+        const mm = Math.max(paper + 1, Math.ceil((px * 25.4) / 96) + 2);
         const st = d.createElement("style");
         st.textContent = `@page{size:${paper}mm ${mm}mm;margin:0}html,body{height:auto}`;
         d.head.appendChild(st);
@@ -453,6 +454,12 @@ Object.assign(POSApp.prototype, {
     set("rcPaper", String(c.paper));
     set("rcMode", c.mode);
     document.getElementById("rcQr").checked = !!c.qr;
+    /* Ventana completa (factura + sonido de venta del equipo) */
+    if (this.setReceiptModalMode) {
+      this.setReceiptModalMode(true);
+      this.initSaleSound().then(() => this.renderSaleSoundSettings());
+      this.renderSaleSoundSettings();
+    }
     this.showModal("receiptSettingsModal");
   },
 

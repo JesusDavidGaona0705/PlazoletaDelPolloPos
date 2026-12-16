@@ -203,6 +203,15 @@
           >
             <i class="ic ic-cloud"></i><span class="cloud-dot connecting" id="cloudDot"></span>
           </button>
+          <button
+            class="theme-toggle"
+            id="saleSoundBtn"
+            onclick="app.openSaleSoundSettings()"
+            aria-label="Sonido de venta"
+            title="Sonido de venta"
+          >
+            <i class="ic ic-volume-2"></i>
+          </button>
           <button class="theme-toggle" id="themeToggle" aria-label="Cambiar tema" title="Cambiar tema"><i class="ic ic-moon"></i></button>
           <button class="logout-btn" onclick="app.logout()" title="Salir" aria-label="Salir">
             <i class="ic ic-log-out"></i>
@@ -1189,11 +1198,36 @@
     <div class="modal-overlay" id="receiptSettingsModal" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h3 class="modal-title"><i class="ic ic-receipt"></i> Ajustes de factura</h3>
+          <h3 class="modal-title" id="rcModalTitle"><i class="ic ic-receipt"></i> Ajustes de factura</h3>
           <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('receiptSettingsModal')">
             &times;
           </button>
         </div>
+        <section class="sale-sound" id="saleSoundBox" aria-labelledby="saleSoundTitle">
+          <div class="sale-sound-head">
+            <div>
+              <h4 class="sale-sound-title" id="saleSoundTitle">Sonido de venta</h4>
+              <p class="sale-sound-hint">Suena al cobrar. Se guarda solo en este equipo.</p>
+            </div>
+            <label class="sound-switch" title="Activar o silenciar">
+              <input type="checkbox" id="ssEnabled" role="switch" aria-label="Sonido al cobrar" onchange="app.toggleSaleSound(this.checked)" />
+              <span class="sound-switch-track" aria-hidden="true"></span>
+            </label>
+          </div>
+          <div class="sale-sound-vol">
+            <i class="ic ic-volume-2" aria-hidden="true"></i>
+            <input type="range" id="ssVolume" min="0" max="100" step="5" aria-label="Volumen" oninput="app.setSaleSoundVolume(this.value)" onchange="app.setSaleSoundVolume(this.value, true)" />
+            <span class="sale-sound-pct" id="ssVolumeVal">80%</span>
+          </div>
+          <p class="sale-sound-now"><i class="ic ic-music" aria-hidden="true"></i> Suena: <b id="ssCurrent">Predeterminado</b></p>
+          <div class="sale-sound-actions">
+            <button type="button" class="btn btn-outline btn-sm" onclick="app.testSaleSound()"><i class="ic ic-play"></i> Probar</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="app.chooseSaleSoundFile()"><i class="ic ic-upload"></i> Elegir otro audio</button>
+            <button type="button" class="btn btn-outline btn-sm" id="ssReset" onclick="app.resetSaleSound()"><i class="ic ic-undo-2"></i> Usar el predeterminado</button>
+          </div>
+          <input type="file" id="ssFile" accept="audio/*" hidden onchange="app.pickSaleSoundFile(this)" />
+        </section>
+        <div id="rcFields">
         <div class="form-group">
           <label class="form-label">Nombre del local</label>
           <input type="text" class="form-input" id="rcName" />
@@ -1242,7 +1276,8 @@
             <option value="never">No imprimir</option>
           </select>
         </div>
-        <div class="modal-footer">
+        </div>
+        <div class="modal-footer" id="rcFooterBar">
           <button class="btn btn-outline" onclick="app.previewSettingsReceipt()"><i class="ic ic-eye"></i> Guardar y ver ejemplo</button>
           <button class="btn btn-success" onclick="app.saveReceiptSettings()"><i class="ic ic-save"></i> Guardar</button>
         </div>
@@ -1933,6 +1968,7 @@
     <script src="js/app/receipt.js"></script>
     <script src="js/app/tables.js"></script>
     <script src="js/app/reports.js"></script>
+    <script src="js/app/sound.js"></script>
     <script src="js/main.js"></script>
   </body>
 </html>

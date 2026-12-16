@@ -1,4 +1,4 @@
-LA PLAZOLETA DEL POLLO - POS  (versión 2.9.0)
+LA PLAZOLETA DEL POLLO - POS  (versión 2.10.0)
 =============================================
 
 CONTENIDO DE ESTA CARPETA
@@ -6,6 +6,7 @@ CONTENIDO DE ESTA CARPETA
   css/styles.css ........ los estilos
   js/ y js/app/ ......... el código, dividido por tema (ventas, productos, pollos, caja, ...)
   sw.js, manifest.webmanifest, icons/ ... permiten instalarla como app y abrirla sin internet
+  sounds/venta.mp3 ...... sonido al cobrar («Con mucho gusto»); se reemplaza con el mismo nombre
   vendor/ ............... iconos, tipografía y librería de Firebase (copias locales)
   firebase-reglas-*.json  reglas de seguridad para pegar en Firebase
 
@@ -224,6 +225,24 @@ CAMBIOS 2.7.0 (factura en una hoja, vista previa del enlace y varias cajas)
   - REGLAS DE FIREBASE NUEVAS: pega firebase-reglas-2-con-cuentas.json en Firebase → Realtime Database
     → Reglas → Publicar. Los empleados ya no pueden modificar ni borrar ventas ni clientes (solo
     crearlos); cobrar un fiado y las mesas siguen funcionando. Hasta que las pegues todo sigue como antes.
+
+CAMBIOS 2.10.0 (sonido «Con mucho gusto» al cobrar, comanda que salía horizontal)
+  - Al cobrar una venta pagada (caja o mesa) o al cobrar un fiado suena «Con mucho gusto», como en Nequi.
+    Suena una sola vez y solo en el equipo que cobró: no suena en ventas pendientes, ni cuando llegan
+    ventas de otra caja por la nube, ni al restaurar datos. Si el audio falla, no suena y el cobro y la
+    impresión siguen normal.
+  - Ajustes del sonido (cada equipo tiene los suyos, no se sincronizan): botón del altavoz en el
+    encabezado (lo ven empleados y admin) o, para el admin, Inicio → «Ajustes de factura». Activar o
+    silenciar, volumen, «Probar», «Elegir otro audio» (MP3/M4A/WAV/OGG de máximo 1 MB, queda guardado
+    solo en ese equipo) y «Usar el predeterminado». Las empleadas solo ven la parte de sonido; los datos
+    de la factura siguen siendo solo del admin.
+  - CÓMO PONER EL AUDIO REAL (Diomedes): el que trae esta versión es un tono de prueba. Guarda el audio
+    como MP3 de 1 a 3 segundos con el nombre exacto  sounds/venta.mp3  (reemplaza el que está), y
+    publica (commit y push a main). Los equipos lo toman al recargar la app; los que eligieron un audio
+    propio siguen con el suyo hasta tocar «Usar el predeterminado».
+  - Comanda de cocina: en comandas cortas la hoja salía horizontal porque el alto quedaba menor que el
+    ancho del papel. Ahora el alto siempre es mayor (58 mm → mínimo 59 mm; 80 mm → mínimo 81 mm).
+    Si Brave/Chrome recuerda «Horizontal» en el diálogo de impresión, cambia una vez Diseño a «Vertical».
 
 CAMBIOS 2.9.0 (ventas de empleados que no llegaban, pollos vendidos por tipo, medio pollo broaster)
   - ARREGLADO: las ventas de un empleado no le llegaban al administrador. Causa: al recibir una venta

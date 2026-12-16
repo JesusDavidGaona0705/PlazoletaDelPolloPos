@@ -3,7 +3,7 @@
    - Librerías, fuentes e íconos: se guardan al primer uso.
    - Página principal: busca la versión nueva en la red y, si no hay internet, usa la guardada.
    - No toca las conexiones a Firebase (base de datos y cuentas). */
-const VERSION='pollo-pos-2.9.0';
+const VERSION='pollo-pos-2.10.0';
 const PRECACHE = [
   './',
   'index.html',
@@ -35,6 +35,8 @@ const PRECACHE = [
   'js/app/receipt.js',
   'js/app/tables.js',
   'js/app/reports.js',
+  'js/app/sound.js',
+  'sounds/venta.mp3',
   'js/main.js',
   'icons/logo-plazoleta.png',
   'vendor/lucide/icons.css',
@@ -59,11 +61,11 @@ self.addEventListener('fetch',e=>{
    try{const res=await Promise.race([fetch(req),new Promise((_,rj)=>setTimeout(()=>rj(new Error('lento')),4000))]);
     if(res&&res.ok){cache.put('index.html',res.clone())}return res}
    catch(err){return (await cache.match('index.html'))||(await cache.match('./'))||Response.error()}})());return}
- if(mine&&/\.(js|css|html|json|webmanifest)$/.test(url.pathname)){
-  /* Código propio: primero la red (así nunca se mezcla HTML nuevo con JS viejo); sin internet, la copia guardada */
+ if(mine&&/\.(js|css|html|json|webmanifest|mp3)$/.test(url.pathname)){
+  /* Código propio y el sonido de venta: primero la red (así nunca se mezcla HTML nuevo con JS viejo); sin internet, la copia guardada */
   e.respondWith((async()=>{const cache=await caches.open(VERSION);
    try{const res=await Promise.race([fetch(req,{cache:'no-cache'}),new Promise((_,rj)=>setTimeout(()=>rj(new Error('lento')),4000))]);
-    if(res&&res.ok)cache.put(req,res.clone());return res}
+    if(res&&res.status===200)cache.put(req,res.clone());return res}
    catch(err){return (await cache.match(req))||Response.error()}})());return}
  e.respondWith((async()=>{const cache=await caches.open(VERSION);const hit=await cache.match(req);
   const net=fetch(req).then(res=>{if(res&&(res.ok||res.type==='opaque'))cache.put(req,res.clone());return res}).catch(()=>null);

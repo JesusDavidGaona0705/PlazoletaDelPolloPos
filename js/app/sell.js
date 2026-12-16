@@ -736,6 +736,8 @@ Object.assign(POSApp.prototype, {
     if (!src && document.getElementById("orderNotes"))
       document.getElementById("orderNotes").value = "";
     this.saveState();
+    /* «Con mucho gusto»: solo ventas pagadas (caja y mesas), nunca pendientes */
+    if (sale.status === "pagado" && this.playSaleSound) this.playSaleSound();
     this.render();
     this.logActivity(`Venta ${sale.status}: ${Utils.formatCurrency(total)}`);
     this.afterSale(sale);

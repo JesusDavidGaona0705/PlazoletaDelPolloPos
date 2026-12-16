@@ -110,6 +110,7 @@ Object.assign(POSApp.prototype, {
     this.state.pendingSales.splice(idx, 1);
     this.hideModal("payPendingModal");
     this.saveState();
+    if (this.playSaleSound) this.playSaleSound();
     this.render();
     this.logActivity(`Cobrada (${pm}): ${Utils.formatCurrency(saldo)}`);
     Toast.success("Cobrada");
