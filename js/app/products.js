@@ -398,6 +398,33 @@ Object.assign(POSApp.prototype, {
       .filter((x) => x.q > 0);
   },
 
+  /* Pollos crudos que llegaron y todavía no se registran. No es un producto: suma al mismo contador
+     de crudos de Inicio (state.chickens.raw, incremento atómico en la nube). */
+  setRawEntry(n) {
+    this._entryRaw = Math.min(99999, Math.max(0, Math.floor(+n || 0)));
+    this.paintRawEntry();
+    this.paintEntryBar();
+  },
+
+  stepRawEntry(d) {
+    this.setRawEntry((this._entryRaw || 0) + d);
+  },
+
+  paintRawEntry() {
+    const box = document.getElementById("rawEntry");
+    if (!box) return;
+    const q = this._entryRaw || 0;
+    const have = +this.state.chickens.raw || 0;
+    box.classList.toggle("has-entry", q > 0);
+    document.getElementById("rawEntryStock").innerHTML =
+      `Tienes <strong class="num">${Utils.formatChickens(have)}</strong>` +
+      (q ? ` → <strong class="num inv-after">${Utils.formatChickens(have + q)}</strong>` : "");
+    const inp = document.getElementById("rawEntryQty");
+    const v = q ? String(q) : "";
+    if (inp.value !== v) inp.value = v;
+    document.getElementById("rawEntryLess").disabled = !q;
+  },
+
   setEntryQty(pid, n) {
     const v = Math.min(99999, Math.max(0, Math.floor(+n || 0)));
     if (v) this.entryQty().set(pid, v);
@@ -435,10 +462,16 @@ Object.assign(POSApp.prototype, {
     const b = document.getElementById("entryBtn");
     if (!b) return;
     const n = this.entryList().length;
-    b.disabled = !n;
-    document.getElementById("entryBtnLabel").textContent = n
-      ? `Registrar entrada (${Utils.formatNumber(n)} ${n === 1 ? "producto" : "productos"})`
-      : "Registrar entrada";
+    const raw = this._entryRaw || 0;
+    b.disabled = !n && !raw;
+    const prods = `${Utils.formatNumber(n)} ${n === 1 ? "producto" : "productos"}`;
+    const birds = `${Utils.formatNumber(raw)} ${raw === 1 ? "pollo" : "pollos"}`;
+    document.getElementById("entryBtnLabel").textContent =
+      n && raw
+        ? `Registrar (${birds} y ${prods})`
+        : n || raw
+          ? `Registrar entrada (${n ? prods : birds})`
+          : "Registrar entrada";
   },
 
   /* Registra todo lo escrito. Suma al stock (la nube recibe el incremento, no el valor final). */
@@ -448,14 +481,16 @@ Object.assign(POSApp.prototype, {
       return;
     }
     const list = this.entryList();
-    if (!list.length) {
+    const raw = this._entryRaw || 0;
+    if (!list.length && !raw) {
       /* Segundo toque seguido: ya se registró, no hay nada que repetir ni que avisar */
       if (Date.now() - (this._entryAt || 0) > 1500)
-        Toast.warning("Escribe la cantidad que llegó de cada producto");
+        Toast.warning("Escribe la cantidad que llegó");
       return;
     }
     this._entryAt = Date.now();
     this.entryQty().clear();
+    this._entryRaw = 0;
     const sup = document.getElementById("entrySupplier").value.trim();
     const now = Utils.now();
     list.forEach(({ p, q }, k) => {
@@ -470,20 +505,113 @@ Object.assign(POSApp.prototype, {
         supplier: sup,
       });
     });
+    if (raw) {
+      this.state.chickens.raw = (Number(this.state.chickens.raw) || 0) + raw;
+      this.state.stockHistory.push({
+        id: Utils.generateId() + list.length,
+        timestamp: now + list.length,
+        productId: "pollo-crudo",
+        productName: "Pollos crudos",
+        quantity: raw,
+        type: "entrada",
+        supplier: sup,
+      });
+    }
     document.getElementById("entrySupplier").value = "";
     this.saveState();
     this.render();
-    this.logActivity(
-      "Entrada: " + list.map(({ p, q }) => `+${q} ${p.name}`).join(", "),
-    );
+    const lines = list.map(({ p, q }) => ({ q, name: p.name }));
+    if (raw) lines.unshift({ q: raw, name: raw === 1 ? "pollo crudo" : "pollos crudos" });
+    this.logActivity("Entrada: " + lines.map((l) => `+${l.q} ${l.name}`).join(", "));
     Toast.success(
-      list.length === 1
-        ? `+${Utils.formatNumber(list[0].q)} ${list[0].p.name}`
-        : `Entrada registrada: ${Utils.formatNumber(list.length)} productos`,
+      lines.length === 1
+        ? `+${Utils.formatNumber(lines[0].q)} ${lines[0].name}`
+        : raw
+          ? `Entrada registrada: ${Utils.formatNumber(raw)} ${lines[0].name} y ${Utils.formatNumber(list.length)} ${list.length === 1 ? "producto" : "productos"}`
+          : `Entrada registrada: ${Utils.formatNumber(list.length)} productos`,
     );
   },
 
+  /* ---------- gaseosas: las más vendidas arriba ---------- */
+
+  /* La categoría de gaseosas es la que viene por defecto (id «bebida») o cualquiera que se llame
+     gaseosas, bebidas o refrescos, con o sin tildes y mayúsculas. Las de pollo nunca. */
+  isDrinkCategory(id) {
+    if (this.categoryKind(id) !== "general") return false;
+    if (id === "bebida") return true;
+    return /gaseosa|bebida|refresco/.test(this.normText(this.getCategory(id).name));
+  },
+
+  /* Unidades vendidas por producto en los últimos 30 días. Las guarda el admin en «settings» (registro
+     drinkRank, por día), que todo el personal puede leer: los empleados no leen los cierres. */
+  drinkUnits() {
+    const rec = (this.state.settings || []).find((x) => x.id === "drinkRank") || null;
+    if (this._drinkRec !== rec || !this._drinkSum) {
+      const sum = {};
+      Object.values((rec && rec.days) || {}).forEach((d) =>
+        Object.keys(d || {}).forEach((pid) => (sum[pid] = (sum[pid] || 0) + (+d[pid] || 0))),
+      );
+      this._drinkRec = rec;
+      this._drinkSum = sum;
+    }
+    return this._drinkSum;
+  },
+
+  /* Se recalcula al cerrar caja (no con cada venta: los botones no deben moverse mientras se vende).
+     Cada equipo solo conoce sus propios cierres: por eso se conserva lo que ya estaba guardado y de
+     cada día y producto vale la cuenta más completa. No guarda el estado: lo hace quien llama. */
+  updateDrinkRank() {
+    if (this.currentRole !== "admin" || !this.eachKnownSale) return false;
+    const from = this.businessDay(Utils.now() - 30 * 864e5);
+    const drink = new Set(
+      this.state.products.filter((p) => this.isDrinkCategory(p.category)).map((p) => p.id),
+    );
+    const mine = {};
+    this.eachKnownSale((d) => {
+      const day = this.businessDay(d.ts);
+      if (day <= from) return;
+      Object.keys(d.p).forEach((pid) => {
+        if (!drink.has(pid)) return;
+        const x = mine[day] || (mine[day] = {});
+        x[pid] = (x[pid] || 0) + d.p[pid];
+      });
+    });
+    const old = (this.state.settings || []).find((x) => x.id === "drinkRank");
+    const days = {};
+    [(old && old.days) || {}, mine].forEach((src) =>
+      Object.keys(src).forEach((day) => {
+        if (day <= from) return;
+        const x = days[day] || (days[day] = {});
+        Object.keys(src[day] || {}).forEach((pid) => {
+          if (drink.has(pid)) x[pid] = Math.max(x[pid] || 0, +src[day][pid] || 0);
+        });
+      }),
+    );
+    if (!old && !Object.keys(days).length) return false;
+    this.state.settings = (this.state.settings || []).filter((x) => x.id !== "drinkRank");
+    this.state.settings.push({ id: "drinkRank", at: Utils.now(), days });
+    return true;
+  },
+
+  /* La primera vez no hay orden guardado: el equipo del admin lo saca de sus cierres, cuando ya se sabe
+     lo que hay en la nube (para no reemplazar el de otro equipo). */
+  ensureDrinkRank() {
+    if (this._drinkTried || this.currentRole !== "admin") return;
+    if ((this.state.settings || []).some((x) => x.id === "drinkRank")) return;
+    if (!Cloud.info().ready) return;
+    this._drinkTried = true;
+    if (!this.updateDrinkRank()) return;
+    this.saveState();
+    this.renderSellSections();
+  },
+
   getProductsByCategory(cat) {
+    if (this.isDrinkCategory(cat)) {
+      const u = this.drinkUnits();
+      return this.state.products
+        .filter((p) => p.category === cat && p.active !== false)
+        .sort((a, b) => (u[b.id] || 0) - (u[a.id] || 0) || a.name.localeCompare(b.name, "es"));
+    }
     return this.state.products
       .filter((p) => p.category === cat && p.active !== false)
       .sort((a, b) => {
@@ -635,6 +763,7 @@ Object.assign(POSApp.prototype, {
       }
     }
     ip.forEach((p) => this.paintEntryRow(p.id));
+    this.paintRawEntry();
     this.paintEntryBar();
   },
 

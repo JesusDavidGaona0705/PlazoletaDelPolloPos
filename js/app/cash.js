@@ -229,6 +229,8 @@ Object.assign(POSApp.prototype, {
        sin este límite el almacenamiento del navegador se llena y la app deja de guardar. */
     Storage_set("archives", archives.slice(-60));
     Cloud.pushArchive(archive);
+    if (this.forgetHistory) this.forgetHistory(); /* hay un cierre nuevo que leer */
+    this.updateDrinkRank();
     this.state.sales = [];
     this.state.abonos = [];
     this.state.expenses = [];

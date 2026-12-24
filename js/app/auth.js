@@ -391,11 +391,10 @@ Object.assign(POSApp.prototype, {
   },
 
   onBackPressed() {
-    const open = Array.from(document.querySelectorAll(".modal-overlay.active"));
-    if (open.length) {
-      /* Primero se cierra la ventana de más arriba */
-      open.sort((a, b) => (+b.style.zIndex || 0) - (+a.style.zIndex || 0));
-      this.hideModal(open[0].id);
+    /* Primero se cierra la ventana de más arriba */
+    const m = this.topModal();
+    if (m) {
+      this.dismissModal(m.id);
       return;
     }
     this.askExit();

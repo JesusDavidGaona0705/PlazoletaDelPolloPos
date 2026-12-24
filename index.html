@@ -299,6 +299,16 @@
               </button>
             </div>
 
+            <div class="card admin-only" id="forecastCard">
+              <div class="flex-between">
+                <h3>Pollos que conviene preparar</h3>
+                <button class="icon-btn fc-gear" onclick="app.openForecastModal()" aria-label="Fechas especiales y margen" title="Fechas especiales y margen">
+                  <i class="ic ic-calendar"></i>
+                </button>
+              </div>
+              <div id="forecastBody"></div>
+            </div>
+
             <div class="card" id="goalCard">
               <div class="flex-between">
                 <h3>Meta del día</h3>
@@ -525,7 +535,18 @@
               <i class="ic ic-plus"></i> Agregar
             </button>
           </div>
-          <p class="inv-help">¿Llegó mercancía? Busca cada producto, escribe cuántas unidades llegaron y registra todo junto. Se suman al stock.</p>
+          <p class="inv-help">¿Llegó mercancía? Escribe cuántos pollos crudos o unidades de cada producto llegaron y registra todo junto. Se suman a lo que hay.</p>
+          <div class="inventory-item raw-entry admin-only" id="rawEntry">
+            <div class="inv-top">
+              <span class="inv-pic"><i class="ic ic-beef"></i></span>
+              <div class="inv-info"><h4>Pollos crudos</h4><p id="rawEntryStock" class="inv-stock"></p></div>
+              <div class="inv-step">
+                <button type="button" class="qty-btn" id="rawEntryLess" onclick="app.stepRawEntry(-1)" aria-label="Agregar un pollo crudo menos"><i class="ic ic-minus"></i></button>
+                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" class="inv-qty" id="rawEntryQty" placeholder="0" aria-label="Pollos crudos que llegaron" oninput="app.setRawEntry(this.value.replace(/\D/g, ''))" />
+                <button type="button" class="qty-btn" onclick="app.stepRawEntry(1)" aria-label="Agregar un pollo crudo más"><i class="ic ic-plus"></i></button>
+              </div>
+            </div>
+          </div>
           <div class="inv-tools">
             <div class="search-box">
               <i class="ic ic-search"></i>
@@ -1653,7 +1674,7 @@
       <div class="modal" style="max-width: 600px">
         <div class="modal-header">
           <h3 class="modal-title"><i class="ic ic-pencil"></i> Editar</h3>
-          <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('editSaleModal')">
+          <button class="modal-close" aria-label="Cerrar" onclick="app.dismissModal('editSaleModal')">
             &times;
           </button>
         </div>
@@ -1672,7 +1693,7 @@
           <label class="form-label">Agregar</label>
           <div style="display: flex; gap: 0.4rem">
             <select class="form-select" id="editSaleAddProduct" style="flex: 1; min-height: 40px"></select>
-            <button class="btn btn-primary btn-sm" onclick="app.addProductToEditSale()">
+            <button class="btn btn-primary edit-add-btn" aria-label="Agregar producto" onclick="app.addProductToEditSale()">
               <i class="ic ic-plus"></i>
             </button>
           </div>
@@ -1726,8 +1747,68 @@
           </select>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-outline" onclick="app.hideModal('editSaleModal')">Cancelar</button>
+          <button class="btn btn-outline" onclick="app.dismissModal('editSaleModal')">Cancelar</button>
           <button class="btn btn-success" onclick="app.saveEditedSale()"><i class="ic ic-save"></i> Guardar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="editVariantModal" role="dialog" aria-modal="true" aria-labelledby="editVariantTitle">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 class="modal-title" id="editVariantTitle"></h3>
+          <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('editVariantModal')">&times;</button>
+        </div>
+        <div class="variant-options" id="editVariantOptions"></div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="forecastModal" role="dialog" aria-modal="true" aria-labelledby="forecastModalTitle">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 class="modal-title" id="forecastModalTitle">Ajustes de la sugerencia</h3>
+          <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('forecastModal')">&times;</button>
+        </div>
+        <div class="fc-row fc-margin">
+          <div class="fc-row-info"><b>Margen de seguridad</b><small>Pollos de más, por si se vende mejor</small></div>
+          <span class="fc-pct"><input type="text" inputmode="decimal" maxlength="4" autocomplete="off" class="form-input num" id="fcMargin" aria-label="Margen de seguridad, en porcentaje" /><span aria-hidden="true">%</span></span>
+        </div>
+
+        <h4 class="fc-h">Tus fechas</h4>
+        <div id="fcMine"></div>
+        <div class="fc-new">
+          <div class="fc-new-row">
+            <div><label class="form-label" for="fcNewName">Nombre</label><input type="text" class="form-input" id="fcNewName" maxlength="40" autocomplete="off" placeholder="Ej.: Feria" /></div>
+            <div><label class="form-label" for="fcNewDate">Día</label><input type="date" class="form-input" id="fcNewDate" /></div>
+          </div>
+          <div class="fc-new-row">
+            <label class="fc-check"><input type="checkbox" id="fcNewYearly" checked /> Se repite cada año</label>
+            <div class="fc-new-pct"><label class="form-label" for="fcNewPct">Aumento esperado</label><span class="fc-pct"><input type="text" inputmode="text" maxlength="4" autocomplete="off" class="form-input num" id="fcNewPct" placeholder="–" /><span aria-hidden="true">%</span></span></div>
+          </div>
+          <button type="button" class="btn btn-outline btn-block fc-add" onclick="app.addForecastDate()"><i class="ic ic-plus"></i> Agregar fecha</button>
+        </div>
+
+        <h4 class="fc-h">Festivos y fechas especiales</h4>
+        <p class="sync-note">Escribe cuánto más esperas vender ese día. Si ya hay ventas de una fecha parecida, se usan esas ventas y no este número.</p>
+        <div id="fcSoon"></div>
+        <details class="fold"><summary>Ver el resto del año</summary><div id="fcLater"></div></details>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="app.hideModal('forecastModal')">Cancelar</button>
+          <button type="button" class="btn btn-primary" onclick="app.saveForecastSettings()">Guardar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="askModal" role="alertdialog" aria-modal="true" aria-labelledby="askTitle" aria-describedby="askText">
+      <div class="modal" style="max-width: 420px">
+        <div class="modal-header">
+          <h3 class="modal-title" id="askTitle"></h3>
+        </div>
+        <p class="ask-text" id="askText"></p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="askCancel" onclick="app.hideModal('askModal')"></button>
+          <button type="button" class="btn btn-primary" id="askOk"></button>
         </div>
       </div>
     </div>
@@ -2016,6 +2097,7 @@
     <script src="js/app/receipt.js"></script>
     <script src="js/app/tables.js"></script>
     <script src="js/app/reports.js"></script>
+    <script src="js/app/forecast.js"></script>
     <script src="js/app/sound.js"></script>
     <script src="js/main.js"></script>
   </body>

@@ -1,4 +1,4 @@
-LA PLAZOLETA DEL POLLO - POS  (versión 2.11.0)
+LA PLAZOLETA DEL POLLO - POS  (versión 2.12.0)
 =============================================
 
 CONTENIDO DE ESTA CARPETA
@@ -225,6 +225,26 @@ CAMBIOS 2.7.0 (factura en una hoja, vista previa del enlace y varias cajas)
   - REGLAS DE FIREBASE NUEVAS: pega firebase-reglas-2-con-cuentas.json en Firebase → Realtime Database
     → Reglas → Publicar. Los empleados ya no pueden modificar ni borrar ventas ni clientes (solo
     crearlos); cobrar un fiado y las mesas siguen funcionando. Hasta que las pegues todo sigue como antes.
+
+CAMBIOS 2.12.0 (editar facturas, gaseosas más vendidas, sugerencia de pollos, pollos crudos en Mercancía)
+  - ARREGLADO: al editar una factura y agregar un producto con opciones (por ejemplo «Pollo Entero»), la lista
+    de opciones quedaba escondida detrás de la edición y Escape cerraba todo. Ahora sale encima. Escape,
+    «atrás» y tocar el fondo cierran solo la ventana de arriba, en toda la app.
+  - Editar factura: si hay cambios sin guardar, cerrar pregunta «¿Descartar los cambios?». Si otro equipo borró,
+    cobró o cambió esa factura mientras tanto, la app lo dice y no pierde lo escrito. Al guardar, la lista de
+    Ventas se actualiza sola, sin perder la búsqueda.
+  - Vender: en Bebidas (o la categoría que se llame gaseosas, bebidas o refrescos) lo más vendido de los
+    últimos 30 días va primero, dentro de cada subgrupo. Cambia al cerrar caja, no mientras se vende. En esa
+    categoría las favoritas ya no van primero; en las demás todo sigue igual.
+  - Inicio → «Pollos que conviene preparar» (solo administrador): cuántos asados y broaster para hoy y mañana, y
+    cuántos crudos faltan. Usa las ventas del mismo día de la semana, si la venta viene subiendo o bajando, las
+    fechas especiales y un margen (10 %). Necesita al menos 7 días de ventas en cierres hechos en ese equipo.
+    El calendario de la tarjeta abre los ajustes: margen, aumento esperado de cada festivo y fechas propias.
+    No usa internet ni IA externa: es una guía, no una garantía.
+  - Productos → Inventario: arriba salen los pollos crudos; se escribe cuántos llegaron y se registran junto con la
+    demás mercancía. Suman a los crudos de Inicio.
+  - No hay que cambiar las reglas de Firebase. Conviene actualizar todos los equipos: uno con la versión anterior
+    sigue funcionando, pero si cierra la caja no actualiza el orden de las gaseosas.
 
 CAMBIOS 2.11.0 (pagos por método, domicilio, comanda manual, mercancía)
   - Inicio → «Ventas de hoy»: al tocar «Transferencia» o «Efectivo» se despliega la lista de ventas y

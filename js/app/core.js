@@ -169,6 +169,52 @@ class POSApp {
     }
   }
 
+  /* La ventana abierta que está encima de todas (o null) */
+  topModal() {
+    return (
+      Array.from(document.querySelectorAll(".modal-overlay.active")).sort(
+        (a, b) => (+b.style.zIndex || 0) - (+a.style.zIndex || 0),
+      )[0] || null
+    );
+  }
+
+  /* Cerrar porque la persona quiso (X, Cancelar, Escape, fondo o «atrás»). La edición de una factura
+     con cambios sin guardar pregunta antes; hideModal() cierra siempre, sin preguntar. */
+  dismissModal(id) {
+    if (id === "editSaleModal" && this.editSaleDirty()) {
+      this.ask(
+        {
+          title: "¿Descartar los cambios?",
+          text: "Cambiaste esta factura y todavía no la has guardado.",
+          ok: "Descartar",
+          cancel: "Seguir editando",
+        },
+        () => this.hideModal("editSaleModal"),
+      );
+      return;
+    }
+    this.hideModal(id);
+  }
+
+  /* Pregunta corta por encima de lo que esté abierto. Sin `cancel` es solo un aviso. */
+  ask({ title, text, ok, cancel }, onOk) {
+    document.getElementById("askTitle").textContent = title;
+    document.getElementById("askText").textContent = text;
+    const no = document.getElementById("askCancel");
+    no.hidden = !cancel;
+    no.textContent = cancel || "";
+    const yes = document.getElementById("askOk");
+    yes.textContent = ok;
+    yes.className = "btn " + (cancel ? "btn-danger" : "btn-primary");
+    yes.onclick = () => {
+      yes.onclick = null; /* doble toque: una sola vez */
+      this.hideModal("askModal");
+      if (onOk) onOk();
+    };
+    this.showModal("askModal");
+    (cancel ? no : yes).focus({ preventScroll: true });
+  }
+
   loadTheme() {
     const t = Storage_get("theme", "light");
     document.documentElement.setAttribute("data-theme", t);
@@ -205,6 +251,9 @@ class POSApp {
   render() {
     if (this.ensureData(false)) this.saveState();
     this.renderDashboard();
+    if (this.renderForecast) this.renderForecast();
+    clearTimeout(this._drinkT);
+    if (!this._drinkTried) this._drinkT = setTimeout(() => this.ensureDrinkRank(), 1200);
     this.renderSellSections();
     this.renderCart();
     this.renderTables();
@@ -303,7 +352,7 @@ class POSApp {
     );
     document.querySelectorAll(".modal-overlay").forEach((o) =>
       o.addEventListener("click", (e) => {
-        if (e.target === o) this.hideModal(o.id);
+        if (e.target === o) this.dismissModal(o.id);
       }),
     );
     document
@@ -346,13 +395,13 @@ class POSApp {
     document.addEventListener("keydown", (e) => {
       if (e.key === "F2" && this.state.currentSection === "sell") {
         e.preventDefault();
-        this.showCheckout();
+        /* Con una ventana abierta no se abre el cobro encima */
+        if (!this.topModal()) this.showCheckout();
       }
-      if (e.key === "Escape") {
-        document
-          .querySelectorAll(".modal-overlay.active")
-          .forEach((m) => this.hideModal(m.id));
-        document.body.classList.remove("modal-open");
+      /* Escape cierra solo la ventana de encima (dejarlo oprimido no cierra las demás) */
+      if (e.key === "Escape" && !e.repeat) {
+        const m = this.topModal();
+        if (m) this.dismissModal(m.id);
       }
     });
   }

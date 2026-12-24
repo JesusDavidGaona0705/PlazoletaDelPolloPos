@@ -2982,6 +2982,7 @@ button {
 .home-col > .quick-actions {
   order: 2;
 }
+.home-col > #forecastCard,
 .home-col > #chickenCard {
   order: 3;
 }
@@ -4457,6 +4458,252 @@ div.mv-row {
   grid-column: 1 / -1;
 }
 
+/* Sugerencia de pollos (Inicio) */
+.fc-gear {
+  width: var(--tap);
+  height: var(--tap);
+  min-width: var(--tap);
+  margin: -8px -8px -4px 0;
+}
+.fc-days {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.fc-day {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: var(--r);
+  background: var(--bg3);
+  font-size: 13px;
+  color: var(--tx2);
+}
+.fc-when {
+  line-height: 1.3;
+}
+.fc-when b {
+  display: block;
+  font-size: 14px;
+}
+.fc-when b,
+.fc-split b,
+.fc-sold b {
+  color: var(--tx);
+}
+.fc-special,
+.fc-short,
+.fc-ok {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  line-height: 1.3;
+}
+.fc-special .ic,
+.fc-short .ic,
+.fc-ok .ic,
+.fc-warn .ic {
+  flex: none;
+  margin-top: 1px;
+}
+.fc-special {
+  color: var(--tx);
+  font-weight: 550;
+}
+.fc-total {
+  font-size: 15px;
+  color: var(--tx);
+}
+.fc-total .num {
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.fc-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.fc-split span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fc-status {
+  margin-top: auto;
+  padding-top: 2px;
+  font-weight: 600;
+}
+.fc-short {
+  color: var(--warning);
+}
+.fc-ok {
+  color: var(--success);
+}
+.fc-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--tap);
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warning) 40%, var(--bd));
+  border-radius: var(--rs);
+  background: var(--warning-soft);
+  color: var(--tx);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+}
+.fc-raw {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--tx2);
+}
+.fc-raw b {
+  color: var(--tx);
+}
+.fc-why {
+  margin: 4px 0 -8px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--tx2);
+}
+.fc-why summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  font-weight: 550;
+  color: var(--tx);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  list-style: none;
+}
+.fc-why summary::-webkit-details-marker {
+  display: none;
+}
+.fc-why p {
+  margin-bottom: 8px;
+}
+.fc-empty {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--tx2);
+}
+.fc-h {
+  margin: 18px 0 4px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.fc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--bd);
+}
+.fc-row-info {
+  flex: 1;
+  min-width: 0;
+}
+.fc-row-info b {
+  display: block;
+  font-size: 14px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.fc-row-info small {
+  font-size: 12px;
+  color: var(--tx3);
+}
+.fc-pct {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tx2);
+}
+.fc-pct .form-input {
+  width: 72px;
+  min-height: var(--tap);
+  text-align: right;
+}
+.fc-none {
+  padding: 8px 0;
+  font-size: 13px;
+  color: var(--tx2);
+}
+.fc-new {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: var(--r);
+  background: var(--bg3);
+}
+.fc-new-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+}
+.fc-new .form-input,
+.fc-add {
+  min-height: var(--tap);
+}
+.fc-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  font-size: 14px;
+  cursor: pointer;
+}
+.fc-check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent-hover);
+}
+
+/* Edición de factura y preguntas cortas */
+.btn[hidden] {
+  display: none;
+}
+.edit-add-btn {
+  min-width: 48px;
+  min-height: var(--tap);
+}
+.edit-del-btn {
+  width: var(--tap);
+  height: var(--tap);
+  min-width: var(--tap);
+}
+#askModal .modal-footer .btn,
+#forecastModal .modal-footer .btn {
+  min-height: var(--tap);
+}
+.ask-text {
+  font-size: 14px;
+  color: var(--tx2);
+}
+#editVariantOptions .variant-option {
+  width: 100%;
+}
+#editVariantOptions .variant-option-name,
+#editVariantOptions .variant-option-price {
+  display: block;
+}
+
 /* Mercancía */
 .inv-help {
   margin: 0 0 10px;
@@ -4475,6 +4722,9 @@ div.mv-row {
   .inv-tools {
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   }
+}
+.raw-entry {
+  margin-bottom: 12px;
 }
 .inventory-item.has-entry {
   border-color: var(--accent-hover);
@@ -4570,6 +4820,15 @@ div.mv-row {
   font-family: var(--mono);
   font-size: 16px;
   font-weight: 600;
+}
+/* Después de las medidas generales de .inv-step, para que ganen */
+.raw-entry .inv-step .qty-btn,
+.raw-entry .inv-qty {
+  height: var(--tap);
+}
+.raw-entry .inv-step .qty-btn {
+  width: var(--tap);
+  min-width: var(--tap);
 }
 .inv-qty::placeholder {
   color: var(--tx3);

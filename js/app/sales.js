@@ -192,6 +192,8 @@ Object.assign(POSApp.prototype, {
     this.renderEditSaleProducts();
     this.renderEditSaleAddProductSelect();
     this.updateEditSaleTotal();
+    /* Cómo estaba al abrir: sirve para saber qué cambió la persona y si otro equipo la tocó */
+    this._editOpen = { id: sid, form: this.editSaleForm(), sale: this.saleFields(s) };
     this.showModal("editSaleModal");
   },
 
@@ -219,8 +221,8 @@ Object.assign(POSApp.prototype, {
                 style="display:block;
               white-space:nowrap;
               overflow:hidden;
-              text-overflow:ellipsis">${Utils.sanitizeInput(i.name)}</strong><span style="color:var(--tx2)">${Utils.formatCurrency(i.price)}</span></div><input type="text" class="form-input money-input" value="${Utils.formatNumber(i.quantity)}" onchange="app.updateEditSaleItemQty(${idx},this.value)"
-                style="width:60px;min-height:36px;padding:.3rem;font-size:.8rem"><button class="icon-btn danger"
+              text-overflow:ellipsis">${Utils.sanitizeInput(i.name)}</strong><span style="color:var(--tx2)">${Utils.formatCurrency(i.price)}</span></div><input type="text" class="form-input money-input" value="${Utils.formatNumber(i.quantity)}" oninput="app.updateEditSaleItemQty(${idx},this.value)" aria-label="Cantidad de ${Utils.sanitizeInput(i.name)}"
+                style="width:60px;min-height:44px;padding:.3rem;font-size:.9rem;text-align:center"><button type="button" class="icon-btn danger edit-del-btn" aria-label="Quitar ${Utils.sanitizeInput(i.name)}"
                 onclick="app.removeEditSaleItem(${idx})"><i class="ic ic-trash-2"></i></button></div>`,
       )
       .join("");
@@ -269,22 +271,23 @@ Object.assign(POSApp.prototype, {
     }
   },
 
+  /* Ventana propia (no la de Vender) registrada en la misma pila: queda encima de la edición */
   showEditVariantModal(p) {
-    document.getElementById("editVariantModal")?.remove();
-    const c = document.createElement("div");
-    c.className = "modal-overlay";
-    c.id = "editVariantModal";
-    c.innerHTML = `<div class="modal"><div class="modal-header"><h3 class="modal-title">${Utils.sanitizeInput(p.name)}</h3>
-      <button
-        class="modal-close"
-        aria-label="Cerrar"
-        onclick="document.getElementById('editVariantModal').remove()">&times;</button></div>
-      <div class="variant-options">${p.variants.map((v) => `<div class="variant-option" onclick="app.addVariantToEditSale('${p.id}','${v.id}')"><div class="variant-emoji">${Utils.iconHTML(v.emoji || "ic:utensils")}</div><div class="variant-option-info"><div class="variant-option-name">${Utils.sanitizeInput(v.name)}</div><div class="variant-option-price">${Utils.formatCurrency(p.price + v.price)}</div></div></div>`).join("")}</div></div>`;
-    document.body.appendChild(c);
-    setTimeout(() => c.classList.add("active"), 10);
-    c.addEventListener("click", (e) => {
-      if (e.target === c) c.remove();
-    });
+    document.getElementById("editVariantTitle").textContent = p.name;
+    const box = document.getElementById("editVariantOptions");
+    box.innerHTML = p.variants
+      .map(
+        (v) =>
+          `<button type="button" class="variant-option" data-vid="${Utils.sanitizeInput(v.id)}"><span class="variant-emoji">${Utils.iconHTML(v.emoji || "ic:utensils")}</span><span class="variant-option-info"><span class="variant-option-name">${Utils.sanitizeInput(v.name)}</span><span class="variant-option-price">${Utils.formatCurrency(p.price + v.price)}</span></span></button>`,
+      )
+      .join("");
+    box.onclick = (e) => {
+      const b = e.target.closest("[data-vid]");
+      if (!b) return;
+      box.onclick = null; /* doble toque: una sola vez */
+      this.addVariantToEditSale(p.id, b.dataset.vid);
+    };
+    this.showModal("editVariantModal");
   },
 
   addVariantToEditSale(pid, vid) {
@@ -301,16 +304,16 @@ Object.assign(POSApp.prototype, {
       emoji: v.emoji || this.emojiOf(p),
       ...this.chickenFields(p),
     });
-    const m = document.getElementById("editVariantModal");
-    if (m) m.remove();
+    this.hideModal("editVariantModal");
     this.renderEditSaleProducts();
     this.updateEditSaleTotal();
     Toast.success("Agregada");
   },
 
   updateEditSaleItemQty(idx, val) {
-    const q = Utils.parseFormattedNumber(val);
-    if (q > 0 && this.state.editSaleTempItems[idx]) {
+    /* Se guarda lo que se ve en el campo, aunque sea 0: al guardar se pide corregirlo */
+    const q = Math.max(0, Utils.parseFormattedNumber(val));
+    if (this.state.editSaleTempItems[idx]) {
       this.state.editSaleTempItems[idx].quantity = q;
       this.updateEditSaleTotal();
     }
@@ -376,13 +379,60 @@ Object.assign(POSApp.prototype, {
       Utils.formatCurrency(this.getEditSaleTotal());
   },
 
-  saveEditedSale() {
-    const sid = document.getElementById("editSaleId").value;
-    const cid = document.getElementById("editSaleClient").value;
-    const pm = document.getElementById("editSalePaymentMethod").value;
-    const st = document.getElementById("editSaleStatus").value;
-    if (this.state.editSaleTempItems.length === 0) {
-      Toast.error("Productos");
+  /* ---------- cambios sin guardar y cambios de otros equipos ---------- */
+
+  /* Lo que hay en la ventana de edición, por partes (texto comparable) */
+  editSaleForm() {
+    const v = (id) => document.getElementById(id).value;
+    return {
+      client: v("editSaleClient"),
+      items: JSON.stringify(this.state.editSaleTempItems),
+      discount: `${this.state.editSaleDiscountType}|${this.state.editSaleDiscountValue}`,
+      delivery: JSON.stringify([
+        this.getEditSaleDelivery(),
+        /* el valor sin escribir también cuenta: activar el domicilio ya es un cambio */
+        document.getElementById("editDeliveryOn").checked,
+      ]),
+      pm: v("editSalePaymentMethod"),
+      status: v("editSaleStatus"),
+    };
+  },
+
+  editSaleDirty() {
+    const o = this._editOpen;
+    if (!o) return false;
+    const now = this.editSaleForm();
+    return Object.keys(now).some((k) => now[k] !== o.form[k]);
+  },
+
+  /* Las mismas partes, en la factura guardada. Se normalizan los campos que la nube completa
+     (abonado: 0…) para no confundir un cambio de formato con un cambio de verdad. */
+  saleFields(s) {
+    const n = (x) => +x || 0;
+    return {
+      client: JSON.stringify([s.clientId || "", s.customer || "", s.invoiceName || ""]),
+      items: JSON.stringify(
+        (s.items || []).map((i) => [i.productId, i.variantId || null, i.name, n(i.price), n(i.quantity)]),
+      ),
+      discount: JSON.stringify([n(s.discount), s.discountType || "none", n(s.discountValue)]),
+      delivery: JSON.stringify([!!s.delivery, this.saleDelivery(s), (s.delivery && s.delivery.address) || ""]),
+      pm: JSON.stringify([s.paymentMethod, n(s.mixtoEfectivo), n(s.mixtoTransferencia)]),
+      status: s.status,
+      abonado: n(s.abonado),
+      notes: s.notes || "",
+    };
+  },
+
+  saveEditedSale(confirmed) {
+    const open = this._editOpen;
+    if (!open) return; /* segundo toque: ya se guardó */
+    const temp = this.state.editSaleTempItems;
+    if (temp.length === 0) {
+      Toast.error("La factura necesita al menos un producto");
+      return;
+    }
+    if (temp.some((i) => !(i.quantity > 0))) {
+      Toast.error("Escribe la cantidad de cada producto o quítalo");
       return;
     }
     const delivery = this.getEditSaleDelivery();
@@ -391,70 +441,137 @@ Object.assign(POSApp.prototype, {
       document.getElementById("editDeliveryFee").focus();
       return;
     }
-    const total = this.getEditSaleTotal();
-    const prior = (this.state.editSaleIsPending ? this.state.pendingSales : this.state.sales).find((x) => x.id === sid);
-    if (prior && (+prior.abonado || 0) > total + 0.5) {
-      Toast.error(`Esta factura ya tiene ${Utils.formatCurrency(+prior.abonado)} abonados: el total no puede ser menor`);
+    /* Se busca por id en las dos listas: otro equipo pudo cobrarla o devolverla a pendiente */
+    const S = this.state;
+    const s = S.pendingSales.find((x) => x.id === open.id) || S.sales.find((x) => x.id === open.id);
+    if (!s) {
+      this.ask({
+        title: "Esta factura ya no está",
+        text: "Otro equipo la eliminó o cerró el día mientras la editabas. Tus cambios no se guardaron; siguen en pantalla por si quieres anotarlos.",
+        ok: "Entendido",
+      });
       return;
     }
-    const upd = (s) => {
-      s.clientId = cid;
-      s.customer =
-        this.state.clients.find((c) => c.id === cid)?.name || "Cliente";
-      this.applySaleInventory(s.items, 1);
-      s.items = [...this.state.editSaleTempItems];
-      this.applySaleInventory(s.items, -1);
-      s.total = total;
-      s.discount = this.getEditSaleDiscount();
-      s.discountType = this.state.editSaleDiscountType || "none";
-      s.discountValue = this.state.editSaleDiscountValue || 0;
-      if (delivery) s.delivery = delivery;
-      else delete s.delivery;
-      s.paymentMethod = pm;
-      s.status = st;
-      /* Mantener el reparto del pago coherente con el nuevo total/método (cuadre de caja) */
-      if (pm === "mixto") {
-        s.mixtoEfectivo = Math.min(+s.mixtoEfectivo || 0, total);
-        s.mixtoTransferencia = total - s.mixtoEfectivo;
-      } else {
-        s.mixtoEfectivo = 0;
-        s.mixtoTransferencia = 0;
-      }
-      if (pm === "efectivo" && s.cashReceived)
-        s.change = Math.max(0, s.cashReceived - total);
-      else s.change = 0;
-    };
-    if (st === "pendiente" && !this.state.clients.some((c) => c.id === cid)) {
+    const form = this.editSaleForm();
+    const mine = (k) => form[k] !== open.form[k]; /* partes que cambió esta persona */
+    const now = this.saleFields(s);
+    const theirs = Object.keys(now).filter((k) => now[k] !== open.sale[k]); /* las que cambió otro equipo */
+    /* Solo la cobraron, abonaron o devolvieron y aquí no se tocó el pago: se puede guardar sin pisar nada */
+    const onlyMoved =
+      theirs.every((k) => ["pm", "status", "abonado"].includes(k)) &&
+      !(theirs.some((k) => k === "pm" || k === "status") && (mine("pm") || mine("status")));
+    if (theirs.length && !onlyMoved && confirmed !== true) {
+      const label = {
+        client: "el cliente",
+        items: "los productos",
+        discount: "el descuento",
+        delivery: "el domicilio",
+        pm: "el pago",
+        status: "el estado",
+        abonado: "los abonos",
+        notes: "las notas",
+      };
+      const both = theirs.filter((k) => k in form && mine(k));
+      const list = (a) => a.map((k) => label[k]).join(", ");
+      this.ask(
+        {
+          title: "Otro equipo cambió esta factura",
+          text:
+            `Mientras la editabas cambió ${list(theirs)}. ` +
+            (both.length
+              ? `Si guardas, lo tuyo reemplaza ${list(both)}; lo demás queda como lo dejó el otro equipo.`
+              : "Si guardas, se suma lo que tú cambiaste y se conserva lo del otro equipo."),
+          ok: "Guardar lo mío",
+          cancel: "Volver",
+        },
+        () => this.saveEditedSale(true),
+      );
+      return;
+    }
+    /* Lo que esta persona no tocó se toma de la factura como está ahora, no como estaba al abrir */
+    const items = mine("items") ? JSON.parse(JSON.stringify(temp)) : s.items;
+    const sub = items.reduce((t, i) => t + i.price * i.quantity, 0);
+    const dv = +s.discountValue || 0;
+    const dType = s.discountType && s.discountType !== "none" ? s.discountType : s.discount ? "fixed" : "none";
+    const discount =
+      dType === "percent"
+        ? Math.min(sub, sub * (dv / 100))
+        : dType === "fixed"
+          ? Math.min(sub, dv || +s.discount || 0)
+          : 0;
+    const deliv = mine("delivery") ? delivery : s.delivery || null;
+    const total = Math.max(0, sub - discount) + (deliv ? +deliv.fee || 0 : 0);
+    const pm = mine("pm") ? form.pm : s.paymentMethod;
+    const st = mine("status") ? form.status : s.status;
+    const cid = mine("client") ? form.client : s.clientId || "";
+    const abonado = +s.abonado || 0;
+    if (abonado > total + 0.5) {
+      Toast.error(`Esta factura ya tiene ${Utils.formatCurrency(abonado)} abonados: el total no puede ser menor`);
+      return;
+    }
+    if (st === "pendiente" && !S.clients.some((c) => c.id === cid)) {
       Toast.error("Una venta pendiente necesita un cliente registrado");
       return;
     }
-    if (this.state.editSaleIsPending) {
-      const s = this.state.pendingSales.find((x) => x.id === sid);
-      if (s) {
-        upd(s);
-        if (st === "pagado") {
-          s.timestamp = Utils.now();
-          this.state.sales.push(s);
-          this.state.pendingSales = this.state.pendingSales.filter(
-            (x) => x.id !== sid,
-          );
-        }
-      }
-    } else {
-      const s = this.state.sales.find((x) => x.id === sid);
-      if (s) {
-        upd(s);
-        if (st === "pendiente") {
-          this.state.pendingSales.push(s);
-          this.state.sales = this.state.sales.filter((x) => x.id !== sid);
-        }
-      }
+    const wasPending = S.pendingSales.includes(s);
+    if (mine("client")) {
+      s.clientId = cid;
+      s.customer = S.clients.find((c) => c.id === cid)?.name || "Cliente";
     }
+    if (mine("items")) {
+      this.applySaleInventory(s.items, 1);
+      s.items = items;
+      this.applySaleInventory(s.items, -1);
+    }
+    s.total = total;
+    s.discount = discount;
+    s.discountType = dType;
+    s.discountValue = dType === "none" ? 0 : dv || discount;
+    if (deliv) s.delivery = deliv;
+    else delete s.delivery;
+    s.paymentMethod = pm;
+    s.status = st;
+    /* Mantener el reparto del pago coherente con lo que se cobra (total menos lo ya abonado) */
+    const due = this.saleSaldo(s);
+    if (pm === "mixto") {
+      s.mixtoEfectivo = Math.min(+s.mixtoEfectivo || 0, due);
+      s.mixtoTransferencia = due - s.mixtoEfectivo;
+    } else {
+      s.mixtoEfectivo = 0;
+      s.mixtoTransferencia = 0;
+    }
+    if (pm === "efectivo" && s.cashReceived)
+      s.change = Math.max(0, s.cashReceived - total);
+    else s.change = 0;
+    if (wasPending && st === "pagado") {
+      s.timestamp = Utils.now();
+      S.pendingSales = S.pendingSales.filter((x) => x.id !== s.id);
+      S.sales.push(s);
+    } else if (!wasPending && st === "pendiente") {
+      S.sales = S.sales.filter((x) => x.id !== s.id);
+      S.pendingSales.push(s);
+    }
+    this._editOpen = null;
     this.hideModal("editSaleModal");
     this.saveState();
     this.render();
+    this.refreshAllSales();
     this.logActivity("Editada");
-    Toast.success("Actualizada");
+    Toast.success(
+      theirs.includes("status")
+        ? `Actualizada: otro equipo ya la había dejado ${st === "pagado" ? "pagada" : "pendiente"}`
+        : "Actualizada",
+    );
+  },
+
+  /* Vuelve a pintar «Ventas» si está abierta: respeta el buscador y no pierde el desplazamiento */
+  refreshAllSales() {
+    if (!document.getElementById("allSalesModal").classList.contains("active")) return;
+    const boxes = [];
+    for (let e = document.getElementById("allSalesList"); e; e = e.parentElement)
+      if (e.scrollTop) boxes.push([e, e.scrollTop]);
+    this.renderAllSales();
+    boxes.forEach(([e, y]) => (e.scrollTop = y));
   },
 
   showSaleDetail(sid, isPending) {
@@ -1003,8 +1120,7 @@ Object.assign(POSApp.prototype, {
     );
     this.saveState();
     this.render();
-    if (document.getElementById("allSalesModal").classList.contains("active"))
-      this.renderAllSales();
+    this.refreshAllSales();
     Toast.success("Factura eliminada");
   },
 });
