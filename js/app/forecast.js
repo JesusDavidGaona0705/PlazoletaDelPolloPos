@@ -1,4 +1,4 @@
-/* Sugerencia de pollos (Inicio, solo administrador) e historial de ventas que usa.
+/* Sugerencia de pollos (sección Pronóstico, solo administrador) e historial de ventas que usa.
    Todo se calcula en este equipo, sin internet ni servicios de IA: promedio ponderado del mismo día de
    la semana × tendencia de las últimas semanas × aumento de la fecha especial + margen.
 
@@ -433,17 +433,61 @@ Object.assign(POSApp.prototype, {
       raw,
       closed,
       days: [
-        { ...t, sold: sold.cooked + sold.fried, rawAvail: raw, rawNeed: needToday, short: Math.ceil(Math.max(0, needToday - raw) - 1e-6) },
+        { ...t, sold: sold.cooked + sold.fried, soldCooked: sold.cooked, soldFried: sold.fried, rawAvail: raw, rawNeed: needToday, short: Math.ceil(Math.max(0, needToday - raw) - 1e-6) },
         { ...m, rawAvail: rawLeft, rawNeed: needTomorrow, short: Math.ceil(Math.max(0, needTomorrow - rawLeft) - 1e-6) },
       ],
     };
   },
 
-  /* ---------- tarjeta de Inicio ---------- */
+  /* ---------- sección Pronóstico ---------- */
+
+  /* Estado del día: cuánto falta, si alcanza o si ya se vendió más de lo sugerido.
+     `today` = la tarjeta de hoy; asados y broaster se miran por separado. */
+  forecastStatus(p, today, closed) {
+    const line = (cls, icon, text) =>
+      `<span class="${cls}"><i class="ic ${icon}" aria-hidden="true"></i><span>${text}</span></span>`;
+    const lack = (kind) =>
+      line("fc-short", "ic-triangle-alert", (p.short === 1 ? "Falta 1 crudo" : `Faltan ${Utils.formatNumber(p.short)} crudos`) + kind);
+    const over = (sold, plan) => (sold - plan > 1e-6 ? sold - plan : 0);
+    const all = today ? over(p.sold, p.total) : 0;
+    const cooked = today ? over(p.soldCooked, p.cooked) : 0;
+    const fried = today ? over(p.soldFried, p.fried) : 0;
+    const passed = all || cooked || fried;
+    if (closed)
+      return passed
+        ? line("fc-note", "ic-lock", "La caja de hoy ya se cerró")
+        : line("fc-ok", "ic-circle-check", "La caja de hoy ya se cerró");
+    if (!passed) {
+      if (p.short) return lack("");
+      if (today && p.total && p.total - p.sold < 1e-6)
+        return line("fc-ok", "ic-circle-check", "Ya vendiste lo sugerido para hoy");
+      return line("fc-ok", "ic-circle-check", "Alcanza con lo que hay");
+    }
+    /* «10 1/8 asados», «1 asado», «½ de pollo asado» */
+    const amount = (v, one, many) =>
+      `${Utils.formatChickens(v)} ${v < 1 - 1e-6 ? "de pollo " + one : v < 1 + 1e-6 ? one : many}`;
+    const kind = cooked ? amount(cooked, "asado", "asados") : amount(fried, "broaster", "broaster");
+    const out = [];
+    if (all) {
+      const q = Utils.formatChickens(all) + (all < 1 - 1e-6 ? " de pollo" : "");
+      out.push(
+        line(
+          "fc-over",
+          "ic-trending-up",
+          `Ya vendiste ${q} más de lo sugerido. <small>Hoy se está vendiendo más de lo normal: guíate por lo que ves en el local.</small>`,
+        ),
+      );
+      /* Si solo se pasó un tipo, el total no deja ver cuál */
+      if (!cooked !== !fried) out.push(line("fc-note", cooked ? "ic-flame" : "ic-drumstick", `Por tipo: ${kind} más de lo sugerido`));
+    } else out.push(line("fc-over", "ic-trending-up", `Ya vendiste ${kind} más de lo sugerido`));
+    /* El tipo que se pasó ya no pide crudos: lo que falte es del otro */
+    if (p.short) out.push(lack(cooked ? " para broaster" : " para asar"));
+    return out.join("");
+  },
 
   renderForecast() {
     const box = document.getElementById("forecastBody");
-    if (!box || this.currentRole !== "admin" || this.state.currentSection !== "home") return;
+    if (!box || this.currentRole !== "admin" || this.state.currentSection !== "forecast") return;
     const F = this.forecast();
     const n = (v) => Utils.formatNumber(v);
     const esc = Utils.sanitizeInput;
@@ -453,20 +497,15 @@ Object.assign(POSApp.prototype, {
     const pct = (v) => `${n(Math.abs(Math.round(v * 100)))} %`;
     let html;
     if (!F.ok) {
-      html = `<p class="fc-empty">Todavía no hay datos para sugerir. Este equipo tiene ${word(F.have, "día normal", "días normales")} con ventas y se necesitan al menos ${FORECAST.minDays}. Se completa solo al cerrar caja cada día en este equipo.</p>`;
+      html = `<p class="card fc-empty">Todavía no hay datos para sugerir. Este equipo tiene ${word(F.have, "día normal", "días normales")} con ventas y se necesitan al menos ${FORECAST.minDays}. Se completa solo al cerrar caja cada día en este equipo.</p>`;
     } else {
       const card = (p, i) => {
-        const status =
-          i === 0 && F.closed
-            ? '<span class="fc-ok"><i class="ic ic-circle-check" aria-hidden="true"></i>La caja de hoy ya se cerró</span>'
-            : p.short
-              ? `<span class="fc-short"><i class="ic ic-triangle-alert" aria-hidden="true"></i>${p.short === 1 ? "Falta 1 crudo" : `Faltan ${n(p.short)} crudos`}</span>`
-              : '<span class="fc-ok"><i class="ic ic-circle-check" aria-hidden="true"></i>Alcanza con lo que hay</span>';
+        const status = this.forecastStatus(p, i === 0, i === 0 && F.closed);
         const sp = p.specials.length
           ? `<span class="fc-special"><i class="ic ic-calendar" aria-hidden="true"></i>${esc(joinY(p.specials.map((s) => s.name)))}</span>`
           : "";
-        return `<div class="fc-day">
-          <div class="fc-when"><b>${i ? "Mañana" : "Hoy"}</b> ${esc(es(p.day, { weekday: "long", day: "numeric", month: "short" }))}</div>
+        return `<div class="card fc-day">
+          <h3 class="fc-when"><b>${i ? "Mañana" : "Hoy"}</b> ${esc(es(p.day, { weekday: "long", day: "numeric", month: "short" }))}</h3>
           ${sp}
           <div class="fc-total"><span class="num">${n(p.total)}</span> ${p.total === 1 ? "pollo" : "pollos"}</div>
           <div class="fc-split"><span><i class="ic ic-flame" aria-hidden="true"></i><b class="num">${n(p.cooked)}</b> ${p.cooked === 1 ? "asado" : "asados"}</span><span><i class="ic ic-drumstick" aria-hidden="true"></i><b class="num">${n(p.fried)}</b> broaster</span></div>
@@ -505,10 +544,12 @@ Object.assign(POSApp.prototype, {
       const warn = noUp.length
         ? `<button type="button" class="fc-warn" onclick="app.openForecastModal()"><i class="ic ic-circle-alert" aria-hidden="true"></i><span>${esc(joinY(noUp.map((p) => joinY(p.specials.map((s) => s.name)))))}: no hay ventas anteriores para comparar, así que <b>no se incluyó ningún aumento</b>. Toca para poner cuánto esperas.</span></button>`
         : "";
-      html = `<div class="fc-days">${F.days.map(card).join("")}</div>
+      html = `<div class="fc-main">
+        <div class="fc-days">${F.days.map(card).join("")}</div>
         ${warn}
-        <div class="fc-raw">Crudos disponibles <b class="num">${Utils.formatChickens(F.raw)}</b></div>
-        <details class="fc-why"${this._fcOpen ? " open" : ""} ontoggle="app._fcOpen = this.open"><summary>¿Cómo se calculó?</summary>
+        <div class="card fc-raw">Crudos disponibles <b class="num">${Utils.formatChickens(F.raw)}</b></div>
+        </div>
+        <details class="card fc-why"${this._fcOpen === false ? "" : " open"} ontoggle="app._fcOpen = this.open"><summary>¿Cómo se calculó?</summary>
           ${F.days.map(why).join("")}
           <p>${esc(trend)} Al final se suma un margen de ${n(F.cfg.margin)} %.</p>
           <p>Lo que falta ya descuenta lo vendido hoy, los asados, las piezas fritas y los crudos que hay. Mañana cuenta con lo que sobre de hoy. Solo usa los cierres hechos en este equipo.</p>

@@ -297,16 +297,9 @@
               <button class="action-btn admin-only" onclick="app.showSection('clients')">
                 <i class="ic ic-users"></i><span>Clientes</span>
               </button>
-            </div>
-
-            <div class="card admin-only" id="forecastCard">
-              <div class="flex-between">
-                <h3>Pollos que conviene preparar</h3>
-                <button class="icon-btn fc-gear" onclick="app.openForecastModal()" aria-label="Fechas especiales y margen" title="Fechas especiales y margen">
-                  <i class="ic ic-calendar"></i>
-                </button>
-              </div>
-              <div id="forecastBody"></div>
+              <button class="action-btn admin-only action-mobile-only" onclick="app.showSection('forecast')">
+                <i class="ic ic-trending-up"></i><span>Pronóstico</span>
+              </button>
             </div>
 
             <div class="card" id="goalCard">
@@ -894,6 +887,19 @@
           />
         </div>
         <div id="clientsList"></div>
+      </section>
+
+      <section class="section admin-only" id="forecastSection">
+        <div class="page-head">
+          <div>
+            <h2 class="section-title">Pronóstico</h2>
+            <p>Pollos que conviene preparar</p>
+          </div>
+          <button class="btn btn-outline fc-settings" onclick="app.openForecastModal()">
+            <i class="ic ic-calendar"></i> Fechas y margen
+          </button>
+        </div>
+        <div id="forecastBody"></div>
       </section>
     </main>
 

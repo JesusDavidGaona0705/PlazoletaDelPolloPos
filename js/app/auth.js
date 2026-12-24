@@ -199,6 +199,9 @@ Object.assign(POSApp.prototype, {
       .forEach(
         (el) => (el.style.display = this.currentRole === "admin" ? "" : "none"),
       );
+    document
+      .querySelector(".quick-actions")
+      .classList.toggle("is-admin", this.currentRole === "admin");
     document.getElementById("adminChickenActions").style.display =
       this.currentRole === "admin" ? "grid" : "none";
     document.getElementById("goalCard").style.display =
@@ -224,7 +227,8 @@ Object.assign(POSApp.prototype, {
           item("cash", "ic ic-wallet", "Caja", badge) +
           item("products", "ic ic-utensils", "Productos") +
           item("reports", "ic ic-chart-column", "Reportes") +
-          item("clients", "ic ic-users", "Clientes", "", " nav-desktop-only");
+          item("clients", "ic ic-users", "Clientes", "", " nav-desktop-only") +
+          item("forecast", "ic ic-trending-up", "Pronóstico", "", " nav-desktop-only");
     n.innerHTML = '<span class="nav-indicator" id="navIndicator"></span>' + items;
     n.querySelectorAll(".nav-item").forEach((i) =>
       i.addEventListener("click", () => this.showSection(i.dataset.section)),
@@ -243,7 +247,7 @@ Object.assign(POSApp.prototype, {
     const ind = document.getElementById("navIndicator");
     const a = document.querySelector("#navItems .nav-item.active");
     if (!ind) return;
-    /* Clientes (en celular) y otras pantallas no están en la barra: sin botón activo no hay dónde
+    /* Clientes y Pronóstico (en celular) y otras pantallas no están en la barra: sin botón activo no hay dónde
        poner el resaltado, así que se oculta en vez de quedar pegado al borde izquierdo */
     const off = !a || !a.offsetWidth;
     ind.classList.toggle("is-off", off);
@@ -265,7 +269,8 @@ Object.assign(POSApp.prototype, {
       (name === "cash" ||
         name === "products" ||
         name === "reports" ||
-        name === "clients")
+        name === "clients" ||
+        name === "forecast")
     ) {
       Toast.error("Solo admin");
       return;
@@ -283,6 +288,7 @@ Object.assign(POSApp.prototype, {
       cash: "cashSection",
       reports: "reportsSection",
       clients: "clientsSection",
+      forecast: "forecastSection",
     };
     const id = map[name];
     if (id) {
@@ -296,6 +302,7 @@ Object.assign(POSApp.prototype, {
         products: "Productos",
         reports: "Reportes",
         clients: "Clientes",
+        forecast: "Pronóstico",
       };
       const pt = document.getElementById("pageTitle");
       if (pt) pt.textContent = titles[name] || "";

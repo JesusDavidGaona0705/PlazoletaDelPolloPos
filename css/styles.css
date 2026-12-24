@@ -1275,6 +1275,22 @@ button {
 .action-btn:active {
   transform: scale(0.97);
 }
+/* Celular, administrador: «Vender» ocupa la fila entera y los otros seis quedan en filas completas */
+@media (max-width: 1023px) {
+  .quick-actions.is-admin > .action-primary {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    min-height: 56px;
+  }
+}
+/* En computador está en el menú lateral */
+@media (min-width: 1024px) {
+  .action-mobile-only {
+    display: none;
+  }
+}
 @media (hover: hover) {
   .action-btn:hover {
     border-color: var(--bd2);
@@ -2982,7 +2998,6 @@ button {
 .home-col > .quick-actions {
   order: 2;
 }
-.home-col > #forecastCard,
 .home-col > #chickenCard {
   order: 3;
 }
@@ -3283,6 +3298,9 @@ h4 > .ic,
 #productsSection,
 #clientsSection {
   max-width: 960px;
+}
+#forecastSection {
+  max-width: 1200px;
 }
 #cashSection .dashboard-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4458,36 +4476,59 @@ div.mv-row {
   grid-column: 1 / -1;
 }
 
-/* Sugerencia de pollos (Inicio) */
-.fc-gear {
-  width: var(--tap);
-  height: var(--tap);
-  min-width: var(--tap);
-  margin: -8px -8px -4px 0;
+/* Sugerencia de pollos (sección Pronóstico) */
+.fc-settings {
+  min-height: var(--tap);
 }
+.fc-main,
 .fc-days {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.fc-main {
+  margin-bottom: 12px;
+}
+#forecastBody .card,
+#forecastBody .fc-warn {
+  margin: 0;
+}
+@media (min-width: 640px) {
+  .fc-days {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  #forecastBody:has(.fc-main) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .fc-main {
+    margin-bottom: 0;
+  }
+  .fc-main,
+  .fc-days {
+    gap: 16px;
+  }
 }
 .fc-day {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  padding: 12px;
-  border-radius: var(--r);
-  background: var(--bg3);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--tx2);
 }
-.fc-when {
+.card .fc-when {
+  font-size: 14px;
+  font-weight: 400;
   line-height: 1.3;
 }
 .fc-when b {
   display: block;
-  font-size: 14px;
+  font-size: 16px;
 }
 .fc-when b,
 .fc-split b,
@@ -4496,6 +4537,8 @@ div.mv-row {
 }
 .fc-special,
 .fc-short,
+.fc-over,
+.fc-note,
 .fc-ok {
   display: flex;
   align-items: flex-start;
@@ -4504,6 +4547,8 @@ div.mv-row {
 }
 .fc-special .ic,
 .fc-short .ic,
+.fc-over .ic,
+.fc-note .ic,
 .fc-ok .ic,
 .fc-warn .ic {
   flex: none;
@@ -4518,7 +4563,7 @@ div.mv-row {
   color: var(--tx);
 }
 .fc-total .num {
-  font-size: 30px;
+  font-size: 40px;
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.03em;
@@ -4534,12 +4579,27 @@ div.mv-row {
   gap: 5px;
 }
 .fc-status {
+  display: grid;
+  gap: 8px;
   margin-top: auto;
-  padding-top: 2px;
+  padding-top: 4px;
   font-weight: 600;
 }
-.fc-short {
+.fc-status small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--tx2);
+}
+.fc-short,
+.fc-over {
   color: var(--warning);
+}
+.fc-note {
+  font-weight: 500;
+  color: var(--tx2);
 }
 .fc-ok {
   color: var(--success);
@@ -4550,7 +4610,6 @@ div.mv-row {
   gap: 8px;
   width: 100%;
   min-height: var(--tap);
-  margin-top: 8px;
   padding: 10px 12px;
   border: 1px solid color-mix(in srgb, var(--warning) 40%, var(--bd));
   border-radius: var(--rs);
@@ -4563,17 +4622,18 @@ div.mv-row {
 .fc-raw {
   display: flex;
   justify-content: space-between;
-  margin-top: 10px;
-  font-size: 13px;
+  gap: 12px;
+  font-size: 14px;
   color: var(--tx2);
 }
 .fc-raw b {
   color: var(--tx);
 }
 .fc-why {
-  margin: 4px 0 -8px;
-  font-size: 13px;
-  line-height: 1.45;
+  padding-top: 6px;
+  padding-bottom: 8px;
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--tx2);
 }
 .fc-why summary {
@@ -4594,9 +4654,9 @@ div.mv-row {
   margin-bottom: 8px;
 }
 .fc-empty {
-  margin-top: 6px;
-  font-size: 13px;
-  line-height: 1.45;
+  max-width: 640px;
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--tx2);
 }
 .fc-h {

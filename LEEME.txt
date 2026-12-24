@@ -1,4 +1,4 @@
-LA PLAZOLETA DEL POLLO - POS  (versión 2.12.0)
+LA PLAZOLETA DEL POLLO - POS  (versión 2.12.1)
 =============================================
 
 CONTENIDO DE ESTA CARPETA
@@ -225,6 +225,15 @@ CAMBIOS 2.7.0 (factura en una hoja, vista previa del enlace y varias cajas)
   - REGLAS DE FIREBASE NUEVAS: pega firebase-reglas-2-con-cuentas.json en Firebase → Realtime Database
     → Reglas → Publicar. Los empleados ya no pueden modificar ni borrar ventas ni clientes (solo
     crearlos); cobrar un fiado y las mesas siguen funcionando. Hasta que las pegues todo sigue como antes.
+
+CAMBIOS 2.12.1 (Pronóstico en su propia ventana)
+  - La sugerencia de pollos salió de Inicio y ahora es una sección: «Pronóstico» (solo administrador). En
+    computador está en el menú, debajo de Clientes; en celular, en Inicio, al lado de Clientes. Los ajustes se
+    abren con «Fechas y margen».
+  - Si hoy ya se vendió más de lo sugerido, lo dice («Ya vendiste … más de lo sugerido») en vez de «Alcanza con
+    lo que hay». También avisa si solo se pasaron los asados o el broaster, y cuántos crudos faltan del otro.
+    El cálculo de la sugerencia no cambió.
+  - No hay que cambiar las reglas de Firebase.
 
 CAMBIOS 2.12.0 (editar facturas, gaseosas más vendidas, sugerencia de pollos, pollos crudos en Mercancía)
   - ARREGLADO: al editar una factura y agregar un producto con opciones (por ejemplo «Pollo Entero»), la lista
