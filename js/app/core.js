@@ -161,6 +161,8 @@ class POSApp {
     }, 450);
     /* Si se cierra el cobro de una mesa sin cobrar, vuelve el carrito que se estaba armando */
     if (id === "checkoutModal" && this.checkoutSource) this.restoreHeldCart();
+    /* El domicilio es de una sola venta: al cobrar o cancelar se limpia */
+    if (id === "checkoutModal") this.resetDelivery();
     if (!document.querySelector(".modal-overlay.active")) {
       document.body.classList.remove("modal-open");
       this._zTop = 1000;

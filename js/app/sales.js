@@ -35,6 +35,34 @@ Object.assign(POSApp.prototype, {
     return (+a.monto || 0) - this.abonoCash(a);
   },
 
+  /* Domicilio de una venta (0 si no lleva). Ya está incluido en s.total. */
+  saleDelivery(s) {
+    return Math.max(0, +(s && s.delivery && s.delivery.fee) || 0);
+  },
+
+  /* Domicilios de las ventas cobradas hoy (desde el último cierre) */
+  deliveryTotal() {
+    return (this.state.sales || []).reduce((t, s) => t + this.saleDelivery(s), 0);
+  },
+
+  /* Etiqueta de cómo se pagó: icono + palabra (el color solo refuerza) */
+  payTag(s) {
+    const [cls, icon, text] =
+      s.status !== "pagado"
+        ? ["pending", "clock", "Pendiente"]
+        : {
+            transferencia: ["transfer", "smartphone", "Transferencia"],
+            mixto: ["mixed", "arrow-left-right", "Mixto"],
+          }[s.paymentMethod] || ["cash", "banknote", "Efectivo"];
+    return `<span class="pay-tag ${cls}"><i class="ic ic-${icon}" aria-hidden="true"></i>${text}</span>`;
+  },
+
+  deliveryTag(s) {
+    return this.saleDelivery(s)
+      ? '<span class="pay-tag"><i class="ic ic-map-pin" aria-hidden="true"></i>Domicilio</span>'
+      : "";
+  },
+
   saleNumberText(s) {
     return s.number ? String(s.number).padStart(6, "0") : "sin número";
   },
@@ -156,6 +184,11 @@ Object.assign(POSApp.prototype, {
       s.discountType && s.discountType !== "none"
         ? s.discountValue || 0
         : s.discount || 0;
+    const fee = this.saleDelivery(s);
+    document.getElementById("editDeliveryOn").checked = !!s.delivery;
+    document.getElementById("editDeliveryFields").hidden = !s.delivery;
+    document.getElementById("editDeliveryFee").value = fee ? Utils.formatNumber(fee) : "";
+    document.getElementById("editDeliveryAddress").value = (s.delivery && s.delivery.address) || "";
     this.renderEditSaleProducts();
     this.renderEditSaleAddProductSelect();
     this.updateEditSaleTotal();
@@ -305,8 +338,37 @@ Object.assign(POSApp.prototype, {
     return 0;
   },
 
+  /* null = sin domicilio */
+  getEditSaleDelivery() {
+    if (!document.getElementById("editDeliveryOn").checked) return null;
+    return {
+      fee: Math.max(
+        0,
+        Utils.parseFormattedNumber(document.getElementById("editDeliveryFee").value),
+      ),
+      address: document
+        .getElementById("editDeliveryAddress")
+        .value.trim()
+        .replace(/\s+/g, " ")
+        .slice(0, 120),
+    };
+  },
+
+  toggleEditDelivery() {
+    const on = document.getElementById("editDeliveryOn").checked;
+    document.getElementById("editDeliveryFields").hidden = !on;
+    if (on && !document.getElementById("editDeliveryFee").value)
+      document.getElementById("editDeliveryFee").focus();
+    this.updateEditSaleTotal();
+  },
+
+  /* El descuento no toca el domicilio: se suma al final, igual que al cobrar */
   getEditSaleTotal() {
-    return Math.max(0, this.getEditSaleSubtotal() - this.getEditSaleDiscount());
+    const d = this.getEditSaleDelivery();
+    return (
+      Math.max(0, this.getEditSaleSubtotal() - this.getEditSaleDiscount()) +
+      (d ? d.fee : 0)
+    );
   },
 
   updateEditSaleTotal() {
@@ -321,6 +383,12 @@ Object.assign(POSApp.prototype, {
     const st = document.getElementById("editSaleStatus").value;
     if (this.state.editSaleTempItems.length === 0) {
       Toast.error("Productos");
+      return;
+    }
+    const delivery = this.getEditSaleDelivery();
+    if (delivery && !(delivery.fee > 0)) {
+      Toast.error("Escribe el valor del domicilio o desactívalo");
+      document.getElementById("editDeliveryFee").focus();
       return;
     }
     const total = this.getEditSaleTotal();
@@ -340,6 +408,8 @@ Object.assign(POSApp.prototype, {
       s.discount = this.getEditSaleDiscount();
       s.discountType = this.state.editSaleDiscountType || "none";
       s.discountValue = this.state.editSaleDiscountValue || 0;
+      if (delivery) s.delivery = delivery;
+      else delete s.delivery;
       s.paymentMethod = pm;
       s.status = st;
       /* Mantener el reparto del pago coherente con el nuevo total/método (cuadre de caja) */
@@ -418,6 +488,10 @@ Object.assign(POSApp.prototype, {
       <span>${Utils.sanitizeInput(i.name)} × ${Utils.formatNumber(i.quantity)}</span><span style="font-weight:600">${Utils.formatCurrency(i.price * i.quantity)}</span></div>`,
             )
             .join("")}</div>${
+            this.saleDelivery(s)
+              ? `<div class="sale-line"><span>Subtotal</span><strong class="num">${Utils.formatCurrency(s.items.reduce((t, i) => t + i.price * i.quantity, 0))}</strong></div>`
+              : ""
+          }${
             s.discount
               ? `<div
           style="background:rgba(16,185,129,.1);
@@ -426,6 +500,10 @@ Object.assign(POSApp.prototype, {
         margin-bottom:.4rem;
         font-size:.8rem;
         color:var(--success)">Desc: -${Utils.formatCurrency(s.discount)}</div>`
+              : ""
+          }${
+            this.saleDelivery(s)
+              ? `<div class="sale-line"><span><i class="ic ic-map-pin" aria-hidden="true"></i> Domicilio</span><strong class="num">${Utils.formatCurrency(this.saleDelivery(s))}</strong></div>${s.delivery.address ? `<div class="sale-line"><span>Dirección</span><strong>${Utils.sanitizeInput(s.delivery.address)}</strong></div>` : ""}`
               : ""
           }<div
             style="background:var(--bg3);
@@ -506,7 +584,7 @@ Object.assign(POSApp.prototype, {
               <div
                 class="sale-info"
                 style="flex:1;min-width:0">
-              <div class="sale-id">${Utils.sanitizeInput(this.saleName(s))}</div><div class="sale-details">No. ${Utils.sanitizeInput(this.saleNumberText(s))} • ${Utils.formatDate(s.timestamp)} • ${Utils.formatNumber(s.items.length)} items</div><div style="font-size:.65rem;color:var(--tx2);margin-top:.15rem">${s.items
+              <div class="sale-id">${Utils.sanitizeInput(this.saleName(s))}</div><div class="sale-tags">${this.payTag(s)}${this.deliveryTag(s)}</div><div class="sale-details">${Utils.formatDate(s.timestamp)} • ${Utils.formatNumber(s.items.length)} items</div><div style="font-size:.65rem;color:var(--tx2);margin-top:.15rem">${s.items
                 .slice(0, 2)
                 .map((i) => `${Utils.sanitizeInput(i.name)}×${i.quantity}`)
                 .join(", ")}</div>
@@ -541,7 +619,7 @@ Object.assign(POSApp.prototype, {
   },
 
   exportSalesCSV() {
-    const rows = [["Fecha", "Cliente", "Items", "Metodo", "Total"]];
+    const rows = [["Fecha", "Cliente", "Items", "Metodo", "Total", "Domicilio"]];
     [...this.state.sales]
       .reverse()
       .forEach((s) =>
@@ -551,6 +629,7 @@ Object.assign(POSApp.prototype, {
           s.items.length,
           s.paymentMethod,
           s.total,
+          this.saleDelivery(s),
         ]),
       );
     Utils.downloadCSV(`ventas_${Utils.localDate()}.csv`, rows);

@@ -271,6 +271,41 @@ const Toast = {
       setTimeout(() => t.remove(), 220);
     }, dur);
   },
+  /* Aviso con un botón (p. ej. «Imprimir comanda»). Se quita solo; el resto de la pantalla sigue
+     libre para continuar vendiendo. */
+  action(msg, label, fn, type = "success", dur = 9000) {
+    const c = document.getElementById("toastContainer"),
+      t = document.createElement("div");
+    t.className = `toast ${type} has-action`;
+    const tx = document.createElement("span");
+    tx.className = "toast-msg";
+    tx.setAttribute("role", "status");
+    tx.textContent = msg;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn btn-primary btn-sm toast-btn";
+    b.textContent = label;
+    const x = document.createElement("button");
+    x.type = "button";
+    x.className = "icon-btn toast-x";
+    x.setAttribute("aria-label", "Cerrar aviso");
+    x.innerHTML = '<i class="ic ic-x"></i>';
+    t.append(tx, b, x);
+    const close = () => {
+      if (t.dataset.out) return;
+      t.dataset.out = "1";
+      t.classList.add("out");
+      setTimeout(() => t.remove(), 220);
+    };
+    b.onclick = () => {
+      if (t.dataset.out) return; /* doble toque */
+      close();
+      fn();
+    };
+    x.onclick = close;
+    c.appendChild(t);
+    setTimeout(close, dur);
+  },
   success(m) {
     this.show(m, "success");
   },

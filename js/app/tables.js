@@ -108,11 +108,6 @@ Object.assign(POSApp.prototype, {
     document.getElementById("tableSendName").value = "";
     const notes = document.getElementById("orderNotes");
     document.getElementById("tableSendNote").value = notes ? notes.value : "";
-    let pr = true;
-    try {
-      pr = localStorage.getItem("pos_comanda_print") !== "0";
-    } catch (e) {}
-    document.getElementById("tableSendPrint").checked = pr;
     this.renderTableSend();
     this.showModal("tableSendModal");
   },
@@ -263,10 +258,6 @@ Object.assign(POSApp.prototype, {
     /* Sale de cocina: se descuenta ya */
     this.applySaleInventory(lines, -1);
     this.state.orderItems.push(...lines);
-    const print = document.getElementById("tableSendPrint").checked;
-    try {
-      localStorage.setItem("pos_comanda_print", print ? "1" : "0");
-    } catch (e) {}
     this.state.cart = [];
     this.state.discountType = "none";
     this.state.discountValue = 0;
@@ -284,8 +275,10 @@ Object.assign(POSApp.prototype, {
     this.logActivity(
       `${label}: pedido de ${Utils.formatCurrency(lines.reduce((t, i) => t + i.price * i.quantity, 0))}`,
     );
-    Toast.success(`Enviado a ${label}`);
-    if (print) this.printComanda(order.id, batch);
+    /* La comanda nunca sale sola: se imprime si alguien toca el botón del aviso (o en la mesa) */
+    Toast.action(`Enviado a ${label}`, "Imprimir comanda", () =>
+      this.printComanda(order.id, batch),
+    );
   },
 
   /* ---------- agregar desde el detalle de una mesa ---------- */
@@ -499,8 +492,10 @@ Object.assign(POSApp.prototype, {
         }
       }
       const now = Utils.now();
+      /* Lo que se suma es nuevo para cocina: no hereda la marca de comanda impresa */
+      const { printedAt, ...base } = last;
       const line = {
-        ...last,
+        ...base,
         id: Utils.generateId() + "p",
         quantity: 1,
         timestamp: now,
@@ -789,14 +784,30 @@ Object.assign(POSApp.prototype, {
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   },
 
-  /* Comanda: solo lo que se acaba de pedir (batch) o toda la mesa si no se indica. */
-  printComanda(orderId, batch) {
+  /* Comanda: solo los renglones que aún no se han mandado a imprimir (de toda la mesa o de un
+     envío, batch). all = todo otra vez, por si el papel no salió. La marca (printedAt) se pone al
+     mandar a imprimir: el navegador no avisa si la impresora de verdad imprimió. */
+  printComanda(orderId, batch, all) {
     const o = this.findOrder(orderId || this._detailOrder);
-    if (!o) return;
-    let items = this.orderItemsOf(o.id);
-    if (batch) items = items.filter((i) => i.batch === batch);
-    if (!items.length) {
+    if (!o) {
+      Toast.warning("Esa mesa ya se cerró");
+      return;
+    }
+    const every = this.orderItemsOf(o.id);
+    if (!every.length) {
       Toast.warning("No hay productos para la comanda");
+      return;
+    }
+    const items = all
+      ? every
+      : every.filter((i) => !i.printedAt && (!batch || i.batch === batch));
+    if (!items.length) {
+      Toast.action(
+        `${this.orderLabel(o)}: no hay productos nuevos para cocina`,
+        "Reimprimir todo",
+        () => this.printComanda(o.id, null, true),
+        "info",
+      );
       return;
     }
     const note = items
@@ -805,7 +816,7 @@ Object.assign(POSApp.prototype, {
       .join(" · ");
     this.printHtml(
       this.buildTicketHTML({
-        title: batch ? "COMANDA" : "COMANDA (COMPLETA)",
+        title: all ? "COMANDA (COMPLETA)" : "COMANDA",
         big: this.orderLabel(o),
         meta: [this.hhmm(items[0].timestamp), items[0].by || ""],
         rows: items.map((i) => ({
@@ -815,6 +826,11 @@ Object.assign(POSApp.prototype, {
         note,
       }),
     );
+    const fresh = items.filter((i) => !i.printedAt);
+    if (fresh.length) {
+      Cloud.markPrinted(fresh, Utils.now());
+      this.saveState();
+    }
   },
 
   /* Cuenta previa para mostrar al cliente antes de pagar (no es factura). */

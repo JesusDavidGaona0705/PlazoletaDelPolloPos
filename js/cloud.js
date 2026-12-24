@@ -512,6 +512,18 @@ const Cloud = (() => {
       (e.items || []).forEach((i) => delete i.image);
       if (e.invoiceName != null) e.invoiceName = String(e.invoiceName).slice(0, 40);
       e.abonado = Math.max(0, +e.abonado || 0);
+      /* Domicilio (2.11.0): se normaliza SOLO si la venta lo trae. Nunca se agrega a las demás: un
+         campo nuevo por defecto cambiaría su huella y parecería una modificación por subir. */
+      if ("delivery" in e) {
+        const d = e.delivery;
+        if (d && typeof d === "object") {
+          const fee = +d.fee;
+          e.delivery = {
+            fee: Number.isFinite(fee) ? Math.max(0, fee) : 0,
+            address: String(d.address == null ? "" : d.address).slice(0, 120),
+          };
+        } else delete e.delivery;
+      }
     }
     if (c === "abonos") {
       if (e.clientId != null && !SAFE_ID.test(String(e.clientId))) e.clientId = null;
@@ -694,6 +706,35 @@ const Cloud = (() => {
       if (isDenied(e)) invDeniedAt = Date.now();
       return null;
     }
+  }
+  /* Marca renglones de mesa como enviados a la comanda (printedAt). En la nube se cambia solo ese
+     campo, sobre la copia que haya allá y con una transacción: si otra caja ya cobró o quitó el
+     renglón no vuelve a aparecer, y si cambió su cantidad no se pisa. Los renglones que aún no han
+     subido llevan la marca en su envío normal. */
+  function markPrinted(items, ts) {
+    const can = ready && !paused && ref && !denied.has("orderItems");
+    items.forEach((e) => {
+      const p = "orderItems/" + key(e.id);
+      const synced = can && inRemote(p) && shadow[p] === hash(ser(e, "orderItems"));
+      e.printedAt = ts;
+      if (!synced) return;
+      shadow[p] = hash(ser(e, "orderItems"));
+      ref
+        .child(p)
+        .transaction((cur) => {
+          if (cur == null) return undefined; /* ya no está en la mesa */
+          try {
+            const o = JSON.parse(cur);
+            if (o.printedAt) return undefined;
+            o.printedAt = ts;
+            return JSON.stringify(o);
+          } catch (x) {
+            return undefined;
+          }
+        })
+        .catch(() => {});
+    });
+    if (can) persistShadow();
   }
   const deviceTag = () => deviceId.slice(-2).toUpperCase();
   function schedulePush() {
@@ -2345,6 +2386,7 @@ const Cloud = (() => {
     start,
     schedulePush,
     pushArchive,
+    markPrinted,
     openModal,
     saveCode,
     retry,

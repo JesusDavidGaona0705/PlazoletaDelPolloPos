@@ -1,4 +1,4 @@
-LA PLAZOLETA DEL POLLO - POS  (versión 2.10.0)
+LA PLAZOLETA DEL POLLO - POS  (versión 2.11.0)
 =============================================
 
 CONTENIDO DE ESTA CARPETA
@@ -225,6 +225,26 @@ CAMBIOS 2.7.0 (factura en una hoja, vista previa del enlace y varias cajas)
   - REGLAS DE FIREBASE NUEVAS: pega firebase-reglas-2-con-cuentas.json en Firebase → Realtime Database
     → Reglas → Publicar. Los empleados ya no pueden modificar ni borrar ventas ni clientes (solo
     crearlos); cobrar un fiado y las mesas siguen funcionando. Hasta que las pegues todo sigue como antes.
+
+CAMBIOS 2.11.0 (pagos por método, domicilio, comanda manual, mercancía)
+  - Inicio → «Ventas de hoy»: al tocar «Transferencia» o «Efectivo» se despliega la lista de ventas y
+    abonos que forman ese total, del más reciente al más antiguo. En una venta mixta aparece solo la parte
+    pagada con ese método. Tocar una venta abre su detalle. Cuenta desde el último cierre de caja, como antes.
+  - Ventas: cada venta muestra cómo se pagó (Efectivo, Transferencia, Mixto o Pendiente) en lugar del
+    número. El número sigue en el detalle y en la factura, y se puede seguir buscando por él.
+  - Domicilio: al cobrar hay un interruptor «Domicilio» con valor y dirección (opcional). Se suma al total,
+    no recibe descuento y sale en la factura impresa, la imagen, WhatsApp y el detalle. Recuerda el último
+    valor usado en ese equipo. En una mesa solo se suma al cobro donde se activa. El admin puede cambiarlo o
+    quitarlo al editar la venta. Reportes lo muestra aparte («Domicilios»), pero ya está incluido en las
+    ventas y en la caja. La venta promedio no lo cuenta.
+  - Comanda: enviar un pedido a una mesa ya NO imprime. Sale un aviso con el botón «Imprimir comanda». En la
+    mesa, «Comanda» imprime solo lo que no se ha impreso y «Reimprimir todo» la saca completa. La marca de
+    impreso se ve en todos los equipos y se pone al mandar a imprimir (no sabe si el papel salió).
+    Al actualizar, lo que ya estaba en mesas abiertas cuenta como no impreso.
+  - Mercancía: buscador, y en cada producto − / + y la cantidad que llegó. Se llenan varios y se guardan
+    juntos con «Registrar entrada». El proveedor es opcional y vale para toda la entrada.
+  - No hay que cambiar las reglas de Firebase. Todos los equipos deben actualizarse: uno con la versión
+    anterior no muestra el domicilio en la factura y, si edita esa venta, lo quita del total.
 
 CAMBIOS 2.10.0 (sonido «Con mucho gusto» al cobrar, comanda que salía horizontal)
   - Al cobrar una venta pagada (caja o mesa) o al cobrar un fiado suena «Con mucho gusto», como en Nequi.

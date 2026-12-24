@@ -232,18 +232,21 @@
             <div class="card card-clickable" id="ventasCard" onclick="app.toggleVentasDesglose()">
               <div class="stat-title">
                 <i class="ic ic-banknote"></i> Ventas de hoy
-                <i class="ic ic-chevron-down" id="ventasChevron" style="margin-left: auto"></i>
+                <button type="button" class="stat-toggle" id="ventasToggle" aria-expanded="false" aria-controls="ventasDesglose" aria-label="Ver ventas por método de pago">
+                  <i class="ic ic-chevron-down" id="ventasChevron"></i>
+                </button>
               </div>
               <div class="card-value" id="dashVentas">$ 0</div>
               <div class="ventas-desglose" id="ventasDesglose">
-                <div class="desglose-card efectivo">
-                  <div class="desglose-label"><i class="ic ic-banknote"></i> Efectivo</div>
-                  <div class="desglose-value" id="ventasEfectivo">$ 0</div>
-                </div>
-                <div class="desglose-card transferencia">
-                  <div class="desglose-label"><i class="ic ic-smartphone"></i> Transferencia</div>
-                  <div class="desglose-value" id="ventasTransferencia">$ 0</div>
-                </div>
+                <button type="button" class="desglose-card efectivo" id="btnVentasEfectivo" aria-expanded="false" aria-controls="ventasMetodoLista" onclick="app.toggleVentasMetodo(event, 'efectivo')">
+                  <span class="desglose-label"><i class="ic ic-banknote"></i> Efectivo <i class="ic ic-chevron-down desglose-chev"></i></span>
+                  <span class="desglose-value" id="ventasEfectivo">$ 0</span>
+                </button>
+                <button type="button" class="desglose-card transferencia" id="btnVentasTransferencia" aria-expanded="false" aria-controls="ventasMetodoLista" onclick="app.toggleVentasMetodo(event, 'transferencia')">
+                  <span class="desglose-label"><i class="ic ic-smartphone"></i> Transferencia <i class="ic ic-chevron-down desglose-chev"></i></span>
+                  <span class="desglose-value" id="ventasTransferencia">$ 0</span>
+                </button>
+                <div class="mv-box" id="ventasMetodoLista" hidden></div>
               </div>
             </div>
             <div class="card">
@@ -522,27 +525,27 @@
               <i class="ic ic-plus"></i> Agregar
             </button>
           </div>
-          <div class="card mb-2">
-            <h3 style="font-size: 0.85rem; margin-bottom: 0.5rem">
-              <i class="ic ic-download"></i> Entrada de mercancía
-            </h3>
-            <div class="form-group">
-              <label class="form-label">Producto</label
-              ><select class="form-select" id="entryProduct" style="min-height: 40px"></select>
+          <p class="inv-help">¿Llegó mercancía? Busca cada producto, escribe cuántas unidades llegaron y registra todo junto. Se suman al stock.</p>
+          <div class="inv-tools">
+            <div class="search-box">
+              <i class="ic ic-search"></i>
+              <input
+                type="search"
+                id="inventorySearch"
+                placeholder="Buscar producto"
+                autocomplete="off"
+                aria-label="Buscar producto en el inventario"
+                oninput="app.renderInventory()"
+              />
             </div>
-            <div class="form-group">
-              <label class="form-label">Cantidad</label
-              ><input type="text" class="form-input money-input" id="entryQuantity" placeholder="0" />
-            </div>
-            <div class="form-group">
-              <label class="form-label">Proveedor</label
-              ><input type="text" class="form-input" id="entrySupplier" placeholder="Proveedor" />
-            </div>
-            <button class="btn btn-success btn-block" onclick="app.addStockEntry()">
-              <i class="ic ic-plus"></i> Registrar
-            </button>
+            <input type="text" class="form-input" id="entrySupplier" maxlength="60" autocomplete="off" placeholder="Proveedor (opcional)" aria-label="Proveedor (opcional)" />
           </div>
           <div class="inventory-grid" id="inventoryGrid"></div>
+          <div class="entry-bar">
+            <button type="button" class="btn btn-primary btn-block btn-lg" id="entryBtn" onclick="app.addStockEntry()" disabled>
+              <i class="ic ic-download"></i> <span id="entryBtnLabel">Registrar entrada</span>
+            </button>
+          </div>
           <h3 style="font-size: 0.9rem; margin: 1rem 0 0.5rem"><i class="ic ic-clipboard-list"></i> Movimientos</h3>
           <div id="stockHistoryList"></div>
         </div>
@@ -806,6 +809,12 @@
           <div class="card">
             <div class="stat-title"><i class="ic ic-receipt"></i> Venta promedio</div>
             <div class="card-value" id="repPromedio">$ 0</div>
+            <div class="stat-sub" id="repPromedioSub"></div>
+          </div>
+          <div class="card">
+            <div class="stat-title"><i class="ic ic-map-pin"></i> Domicilios</div>
+            <div class="card-value" id="repDomicilios">$ 0</div>
+            <div class="stat-sub" id="repDomiciliosSub"></div>
           </div>
           <div class="card">
             <div class="stat-title"><i class="ic ic-trophy"></i> Más vendido</div>
@@ -953,6 +962,7 @@
               <div style="font-size: 1.6rem; font-weight: 700; color: var(--tx)" id="checkoutTotalDisplay">
                 $0
               </div>
+              <div id="checkoutDeliveryInfo" class="checkout-delivery-info"></div>
               <div
                 id="checkoutDiscountInfo"
                 style="font-size: 0.7rem; color: var(--success); margin-top: 0.1rem"
@@ -1015,6 +1025,25 @@
                 placeholder="Solo se imprime; no crea un cliente"
               />
             </div>
+            <div class="delivery-box">
+              <div class="delivery-head">
+                <label for="deliveryOn"><i class="ic ic-map-pin" aria-hidden="true"></i> Domicilio</label>
+                <span class="sound-switch">
+                  <input type="checkbox" id="deliveryOn" role="switch" onchange="app.toggleDelivery()" />
+                  <span class="sound-switch-track" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="delivery-fields" id="deliveryFields" hidden>
+                <div>
+                  <label class="form-label" for="deliveryFee">Valor</label>
+                  <input type="text" class="form-input money-input" id="deliveryFee" placeholder="$ 0" autocomplete="off" oninput="app.updateCheckoutTotals()" />
+                </div>
+                <div>
+                  <label class="form-label" for="deliveryAddress">Dirección <small class="opt">(opcional)</small></label>
+                  <input type="text" class="form-input" id="deliveryAddress" maxlength="120" autocomplete="off" placeholder="Calle, barrio, señas" />
+                </div>
+              </div>
+            </div>
           </div>
           <div class="checkout-col">
             <div class="form-group">
@@ -1057,7 +1086,7 @@
                   />
                 </div>
               </div>
-              <div class="mixto-covered">Cubierto: <strong id="mixtoTotalCubierto">$ 0</strong></div>
+              <div class="mixto-covered">Cubierto: <strong id="mixtoTotalCubierto">$ 0</strong> de <span id="mixtoTotalDe">$ 0</span></div>
             </div>
             <div class="form-group" id="cashReceivedGroup">
               <label class="form-label"><i class="ic ic-banknote"></i> Recibido</label>
@@ -1129,7 +1158,6 @@
             style="min-height: 46px; font-size: 0.85rem"
           ></textarea>
         </div>
-        <label class="check-row"><input type="checkbox" id="tableSendPrint" /> Imprimir comanda para cocina</label>
         <div id="tableSendInfo" class="table-send-info"></div>
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="app.hideModal('tableSendModal')">Cancelar</button>
@@ -1168,10 +1196,11 @@
           <button class="btn btn-outline" id="tableSplitBtn" onclick="app.toggleSplit()">
             <i class="ic ic-scissors"></i> Dividir
           </button>
-          <button class="btn btn-outline" onclick="app.printComanda()" title="Imprimir comanda para cocina"><i class="ic ic-chef-hat"></i> Comanda</button>
+          <button class="btn btn-outline" onclick="app.printComanda()" title="Imprimir para cocina solo lo que aún no se ha impreso"><i class="ic ic-chef-hat"></i> Comanda</button>
           <button class="btn btn-outline" onclick="app.printTableBill()" title="Imprimir cuenta previa"><i class="ic ic-receipt"></i> Cuenta</button>
           <button class="btn btn-outline" onclick="app.renameTable()" title="Cambiar de mesa o de nombre"><i class="ic ic-pencil"></i> Mover</button>
           <button class="btn btn-outline btn-danger-outline" onclick="app.cancelTable()" title="Cancelar la mesa"><i class="ic ic-trash-2"></i> Anular</button>
+          <button class="btn btn-outline btn-sm table-reprint" onclick="app.printComanda(null, null, true)" title="Imprimir otra vez la comanda completa"><i class="ic ic-printer"></i> Reimprimir todo</button>
         </div>
         <button class="btn btn-primary btn-block btn-lg" id="tablePayBtn" onclick="app.chargeTable()">
           <i class="ic ic-credit-card"></i> Cobrar todo
@@ -1646,6 +1675,25 @@
             <button class="btn btn-primary btn-sm" onclick="app.addProductToEditSale()">
               <i class="ic ic-plus"></i>
             </button>
+          </div>
+        </div>
+        <div class="delivery-box">
+          <div class="delivery-head">
+            <label for="editDeliveryOn"><i class="ic ic-map-pin" aria-hidden="true"></i> Domicilio</label>
+            <span class="sound-switch">
+              <input type="checkbox" id="editDeliveryOn" role="switch" onchange="app.toggleEditDelivery()" />
+              <span class="sound-switch-track" aria-hidden="true"></span>
+            </span>
+          </div>
+          <div class="delivery-fields" id="editDeliveryFields" hidden>
+            <div>
+              <label class="form-label" for="editDeliveryFee">Valor</label>
+              <input type="text" class="form-input money-input" id="editDeliveryFee" placeholder="$ 0" autocomplete="off" oninput="app.updateEditSaleTotal()" />
+            </div>
+            <div>
+              <label class="form-label" for="editDeliveryAddress">Dirección <small class="opt">(opcional)</small></label>
+              <input type="text" class="form-input" id="editDeliveryAddress" maxlength="120" autocomplete="off" placeholder="Calle, barrio, señas" />
+            </div>
           </div>
         </div>
         <div

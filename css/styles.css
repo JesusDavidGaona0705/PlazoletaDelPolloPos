@@ -2552,7 +2552,7 @@ button {
 /* Productos / inventario / listas */
 .inventory-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .inventory-item {
@@ -2569,13 +2569,6 @@ button {
 .inventory-item.out-of-stock {
   border-color: color-mix(in srgb, var(--danger) 50%, var(--bd));
   background: var(--danger-soft);
-}
-.inventory-actions {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  display: flex;
-  gap: 2px;
 }
 .product-manage-item,
 .sale-item {
@@ -2639,7 +2632,7 @@ button {
 }
 @media (min-width: 640px) {
   .inventory-grid {
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
   }
 }
 .chart-container {
@@ -2847,9 +2840,6 @@ button {
     width: 44px;
     height: 44px;
     min-width: 44px;
-  }
-  .inventory-item {
-    padding-top: 52px;
   }
 }
 @media (max-width: 767px) {
@@ -4276,4 +4266,398 @@ h4 > .ic,
 .sale-sound.is-off .sale-sound-vol,
 .sale-sound.is-off .sale-sound-now {
   opacity: 0.55;
+}
+
+/* ===================== 2.11.0: métodos de pago, comanda manual, mercancía y domicilio ===================== */
+/* Sin fondo ni borde: icono + palabra, para que el texto no quede apretado dentro de una píldora */
+.pay-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--tx2);
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.pay-tag.cash {
+  color: var(--success);
+}
+.pay-tag.transfer {
+  color: var(--info);
+}
+.pay-tag.mixed {
+  color: var(--accent-ink);
+}
+.pay-tag.pending {
+  color: var(--danger);
+}
+.sale-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 3px 0;
+}
+.sale-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 0.6rem;
+  margin-bottom: 0.4rem;
+  font-size: 0.8rem;
+}
+.sale-line span {
+  flex: none;
+  color: var(--tx2);
+}
+.sale-line strong {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* Inicio: lista de lo que compone Efectivo / Transferencia */
+.stat-toggle {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -6px -6px -6px auto;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+}
+button.desglose-card {
+  display: block;
+  width: 100%;
+  border: 1px solid transparent;
+  text-align: left;
+  transition: border-color 0.15s ease;
+}
+button.desglose-card .desglose-value {
+  display: block;
+}
+.desglose-chev {
+  margin-left: auto;
+  transition: transform 0.2s var(--ease-out);
+}
+button.desglose-card[aria-expanded="true"] {
+  border-color: currentColor;
+}
+button.desglose-card.efectivo[aria-expanded="true"] {
+  border-color: var(--success);
+}
+button.desglose-card.transferencia[aria-expanded="true"] {
+  border-color: var(--info);
+}
+button.desglose-card[aria-expanded="true"] .desglose-chev {
+  transform: rotate(180deg);
+}
+@media (hover: hover) {
+  button.desglose-card:hover {
+    border-color: var(--bd2);
+  }
+}
+.mv-box {
+  grid-column: 1 / -1;
+  min-width: 0;
+  cursor: default;
+}
+.mv-head {
+  margin: 4px 2px 6px;
+  font-size: 12px;
+  color: var(--tx3);
+}
+.mv-list {
+  max-height: min(340px, 50vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--bd);
+  border-radius: var(--rs);
+}
+.mv-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--bd);
+  background: none;
+  text-align: left;
+}
+.mv-row:last-child {
+  border-bottom: 0;
+}
+button.mv-row:focus-visible {
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  button.mv-row:hover {
+    background: var(--bg3);
+  }
+}
+.mv-info {
+  flex: 1;
+  min-width: 0;
+}
+.mv-info b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+.mv-info small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  font-size: 12px;
+  color: var(--tx3);
+}
+.mv-amt {
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.mv-row > .ic {
+  color: var(--tx3);
+  margin-left: -4px;
+}
+/* Los abonos no se abren: mismo hueco que la flecha para que las cifras queden alineadas */
+div.mv-row {
+  padding-right: calc(12px + 1em + 6px);
+}
+.mv-empty {
+  padding: 16px 12px;
+  border-radius: var(--rs);
+  background: var(--bg3);
+  font-size: 13px;
+  color: var(--tx2);
+  text-align: center;
+}
+
+/* Aviso con botón */
+.toast.has-action {
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+}
+.toast-msg {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.toast-btn {
+  flex: none;
+}
+
+.table-detail-actions .table-reprint {
+  grid-column: 1 / -1;
+}
+
+/* Mercancía */
+.inv-help {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--tx2);
+}
+.inv-tools {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.inv-tools .search-box {
+  margin: 0;
+}
+@media (min-width: 640px) {
+  .inv-tools {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+}
+.inventory-item.has-entry {
+  border-color: var(--accent-hover);
+  box-shadow: 0 0 0 1px var(--accent-hover);
+}
+.inv-top,
+.inv-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.inv-pic {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--rs);
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: var(--bg3);
+  color: var(--tx2);
+  font-size: 20px;
+}
+.inv-info {
+  flex: 1;
+  min-width: 0;
+}
+.inv-info h4 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+.inv-info p {
+  font-size: 12.5px;
+  color: var(--tx2);
+}
+.inv-top .icon-btn + .icon-btn {
+  margin-left: -6px;
+}
+.inv-entry {
+  justify-content: space-between;
+  margin-top: 8px;
+}
+.inv-stock {
+  min-width: 0;
+  font-size: 13px;
+  color: var(--tx2);
+}
+.inv-stock strong {
+  color: var(--tx);
+}
+.inv-stock .inv-after {
+  color: var(--success);
+  font-size: 15px;
+}
+.inv-alert {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--warning);
+}
+.out-of-stock .inv-alert {
+  color: var(--danger);
+}
+.inv-step {
+  flex: none;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--bd2);
+  border-radius: var(--rs);
+  background: var(--bg2);
+}
+.inv-step .qty-btn {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+}
+.inv-step .qty-btn:disabled {
+  opacity: 0.35;
+}
+.inv-qty {
+  width: 58px;
+  height: 40px;
+  border: 0;
+  border-inline: 1px solid var(--bd);
+  background: none;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 600;
+}
+.inv-qty::placeholder {
+  color: var(--tx3);
+  font-weight: 400;
+}
+.inv-qty:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent-hover);
+}
+.entry-bar {
+  position: sticky;
+  z-index: 60;
+  bottom: calc(var(--nh) + 10px + env(safe-area-inset-bottom, 0px));
+  margin-top: 12px;
+}
+.entry-bar .btn {
+  box-shadow: var(--shadow-md);
+}
+.entry-bar .btn:disabled {
+  opacity: 1;
+  background: var(--bg4);
+  border-color: var(--bd2);
+  color: var(--tx2);
+}
+@media (min-width: 1024px) {
+  .entry-bar {
+    bottom: 16px;
+  }
+}
+
+/* Domicilio (cobro y edición de una venta) */
+.delivery-box {
+  margin-bottom: 14px;
+  padding: 2px 12px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r);
+}
+.delivery-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.delivery-head label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.delivery-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 8px;
+  padding: 2px 0 12px;
+}
+.delivery-fields[hidden] {
+  display: none;
+}
+.checkout-total {
+  flex-wrap: wrap;
+}
+.checkout-delivery-info {
+  flex: 1 0 100%;
+  font-size: 12.5px;
+  color: var(--tx2);
+  text-align: right;
+}
+.checkout-delivery-info:empty {
+  display: none;
+}
+
+/* Reportes con siete tarjetas: la última llena la fila; en pantallas anchas van 4 y 3 */
+.rep-stats > .card:last-child {
+  grid-column: 1 / -1;
+}
+@media (min-width: 1200px) {
+  .rep-stats {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .rep-stats > .card {
+    grid-column: span 3;
+  }
+  .rep-stats > .card:nth-child(n + 5),
+  .rep-stats > .card:last-child {
+    grid-column: span 4;
+  }
 }

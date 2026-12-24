@@ -214,6 +214,7 @@ Object.assign(POSApp.prototype, {
       totalChickensSold: this.state.totalChickensSold,
       soldCooked: this.state.soldCooked || 0,
       soldFried: this.state.soldFried || 0,
+      domicilios: this.deliveryTotal(),
       cashFund: this.state.cashFund || 0,
       arqueosDia: this.state.arqueos.filter(
         (e) => (e.timestamp || 0) >= Utils.now() - 864e5,

@@ -87,6 +87,7 @@ Object.assign(POSApp.prototype, {
     const num = s.number ? String(s.number).padStart(6, "0") : "";
     const subtotal = (s.items || []).reduce((t, i) => t + i.price * i.quantity, 0);
     const money = (n) => this.receiptMoney(n);
+    const delivery = this.saleDelivery(s);
     const abonado = this.saleAbonado(s);
     const saldo = this.saleSaldo(s);
     const who = s.invoiceName || s.customer || "Cliente";
@@ -184,7 +185,10 @@ Object.assign(POSApp.prototype, {
         <hr>
         ${rows}
         <hr class="dash">
-        ${s.discount ? line("Subtotal", money(subtotal)) + line("Descuento", "-" + money(s.discount)) : ""}
+        ${s.discount || delivery ? line("Subtotal", money(subtotal)) : ""}
+        ${s.discount ? line("Descuento", "-" + money(s.discount)) : ""}
+        ${delivery ? line("Domicilio", money(delivery)) : ""}
+        ${delivery && s.delivery.address ? line("Dirección", e(s.delivery.address)) : ""}
         <div class="tot"><span>TOTAL</span><b class="mono">${money(s.total)}</b></div>
         ${pay}
         <div class="pill">${pending ? "PENDIENTE" : "PAGADO"}</div>
@@ -248,7 +252,8 @@ Object.assign(POSApp.prototype, {
   /* Deja lista la imagen mientras se ve el aviso/vista previa: al tocar «WhatsApp» sale al instante */
   prepareReceiptImage(s) {
     if (!s) return;
-    const key = s.id + ":" + (s.total || 0) + ":" + (s.status || "");
+    const key =
+      s.id + ":" + (s.total || 0) + ":" + (s.status || "") + ":" + JSON.stringify(s.delivery || "");
     if (this._rcImg && this._rcImg.key === key) return this._rcImg.promise;
     const promise = this.receiptImageBlob(s);
     promise.catch(() => {});
@@ -325,7 +330,11 @@ Object.assign(POSApp.prototype, {
       <div class="done-meta">${
         sale.number ? "Factura No. " + String(sale.number).padStart(6, "0") : ""
       } · ${Utils.sanitizeInput(sale.customer || "")}</div>
-      <div class="done-total num">${Utils.formatCurrency(sale.total)}</div>
+      <div class="done-total num">${Utils.formatCurrency(sale.total)}</div>${
+        this.saleDelivery(sale)
+          ? `<div class="done-ask">Incluye domicilio de ${Utils.formatCurrency(this.saleDelivery(sale))}</div>`
+          : ""
+      }
       <div class="done-ask">¿Imprimir la factura?</div>`;
     /* El círculo con la palomita se dibuja cada vez que se abre */
     const dm = document.querySelector("#saleDoneModal .modal");
@@ -365,6 +374,8 @@ Object.assign(POSApp.prototype, {
 
   receiptText(s) {
     const c = this.getReceiptCfg();
+    const fee = this.saleDelivery(s);
+    const sub = (s.items || []).reduce((t, i) => t + i.price * i.quantity, 0);
     const lines = [
       `*${c.name}*`,
       s.number ? `Factura No. ${String(s.number).padStart(6, "0")}` : "",
@@ -376,7 +387,10 @@ Object.assign(POSApp.prototype, {
           `• ${i.name} x${i.quantity} — ${Utils.formatCurrency(i.price * i.quantity)}`,
       ),
       "",
+      fee ? `Subtotal: ${Utils.formatCurrency(sub)}` : "",
       s.discount ? `Descuento: -${Utils.formatCurrency(s.discount)}` : "",
+      fee ? `Domicilio: ${Utils.formatCurrency(fee)}` : "",
+      fee && s.delivery.address ? `Dirección: ${s.delivery.address}` : "",
       `*TOTAL: ${Utils.formatCurrency(s.total)}*`,
       s.status === "pagado" ? "Estado: PAGADO" : "Estado: PENDIENTE",
       "",

@@ -308,6 +308,64 @@ Object.assign(POSApp.prototype, {
     return Math.max(0, this.getCartSubtotal() - this.getCartDiscount());
   },
 
+  /* ---------- domicilio (solo de la venta que se está cobrando) ---------- */
+  deliveryOn() {
+    const c = document.getElementById("deliveryOn");
+    return !!(c && c.checked);
+  },
+
+  deliveryFee() {
+    if (!this.deliveryOn()) return 0;
+    return Math.max(
+      0,
+      Utils.parseFormattedNumber(document.getElementById("deliveryFee").value),
+    );
+  },
+
+  /* Lo que se cobra en la ventana de cobro: pedido (con su descuento) + domicilio. Es la única
+     cuenta que usan el total, los botones rápidos, el vuelto, el mixto y la venta guardada. */
+  getCheckoutTotal() {
+    return this.getCartTotal() + this.deliveryFee();
+  },
+
+  resetDelivery() {
+    const on = document.getElementById("deliveryOn");
+    if (!on) return;
+    on.checked = false;
+    document.getElementById("deliveryFee").value = "";
+    document.getElementById("deliveryAddress").value = "";
+    document.getElementById("deliveryFields").hidden = true;
+  },
+
+  toggleDelivery() {
+    const on = this.deliveryOn();
+    const fee = document.getElementById("deliveryFee");
+    document.getElementById("deliveryFields").hidden = !on;
+    if (on && !fee.value) {
+      let last = 0;
+      try {
+        last = Math.round(+localStorage.getItem("pos_delivery_fee")) || 0;
+      } catch (e) {}
+      if (last > 0) fee.value = Utils.formatNumber(last);
+      else fee.focus();
+    }
+    this.updateCheckoutTotals();
+  },
+
+  updateCheckoutTotals() {
+    const total = Utils.formatCurrency(this.getCheckoutTotal());
+    document.getElementById("checkoutTotalDisplay").textContent = total;
+    const amt = document.getElementById("checkoutBtnAmount");
+    if (amt) amt.textContent = total;
+    const fee = this.deliveryFee();
+    document.getElementById("checkoutDeliveryInfo").textContent = fee
+      ? `Pedido ${Utils.formatCurrency(this.getCartTotal())} + domicilio ${Utils.formatCurrency(fee)}`
+      : "";
+    document.getElementById("mixtoTotalDe").textContent = total;
+    this.renderQuickCashButtons();
+    this.updateChangeDisplay();
+  },
+
   applyDiscount() {
     this.state.discountType = document.getElementById("discountType").value;
     this.state.discountValue = Utils.parseFormattedNumber(
@@ -321,8 +379,7 @@ Object.assign(POSApp.prototype, {
       Toast.warning("Vacío");
       return;
     }
-    document.getElementById("checkoutTotalDisplay").textContent =
-      Utils.formatCurrency(this.getCartTotal());
+    this.resetDelivery();
     const src = this.checkoutSource;
     document.getElementById("checkoutDiscountInfo").textContent = src
       ? `${src.label} · ${src.partial ? "pago parcial (cuenta dividida)" : "cuenta completa"}`
@@ -357,9 +414,7 @@ Object.assign(POSApp.prototype, {
         x.classList.toggle("active", x.dataset.status === "pagado"),
       );
     this.updateCheckoutRules();
-    this.renderQuickCashButtons();
-    const amt = document.getElementById("checkoutBtnAmount");
-    if (amt) amt.textContent = Utils.formatCurrency(this.getCartTotal());
+    this.updateCheckoutTotals();
     this.showModal("checkoutModal");
   },
 
@@ -562,7 +617,7 @@ Object.assign(POSApp.prototype, {
   },
 
   renderQuickCashButtons() {
-    const t = this.getCartTotal(),
+    const t = this.getCheckoutTotal(),
       s = [t];
     [1000, 2000, 5000, 10000, 20000, 50000, 100000].forEach((r) => {
       const rd = Math.ceil(t / r) * r;
@@ -583,7 +638,7 @@ Object.assign(POSApp.prototype, {
   },
 
   updateChangeDisplay() {
-    const t = this.getCartTotal();
+    const t = this.getCheckoutTotal();
     const cash = Utils.parseFormattedNumber(
       document.getElementById("cashReceived").value,
     );
@@ -667,7 +722,25 @@ Object.assign(POSApp.prototype, {
       .trim()
       .replace(/\s+/g, " ")
       .slice(0, 40);
-    const total = this.getCartTotal();
+    /* Domicilio: se toma ahora, antes de esperar el número de factura */
+    let delivery = null;
+    if (this.deliveryOn()) {
+      const fee = this.deliveryFee();
+      if (!(fee > 0)) {
+        Toast.error("Escribe el valor del domicilio o desactívalo");
+        document.getElementById("deliveryFee").focus();
+        return;
+      }
+      delivery = {
+        fee,
+        address: document
+          .getElementById("deliveryAddress")
+          .value.trim()
+          .replace(/\s+/g, " ")
+          .slice(0, 120),
+      };
+    }
+    const total = this.getCheckoutTotal();
     const discount = this.getCartDiscount();
     let pm = this.state.selectedPaymentMethod;
     let cashReceived = Utils.parseFormattedNumber(
@@ -718,6 +791,12 @@ Object.assign(POSApp.prototype, {
     };
     if (src) sale.table = src.label;
     if (invoiceName) sale.invoiceName = invoiceName;
+    if (delivery) {
+      sale.delivery = delivery;
+      try {
+        localStorage.setItem("pos_delivery_fee", String(delivery.fee));
+      } catch (e) {}
+    }
     if (sale.status === "pagado") {
       this.state.sales.push(sale);
       Toast.success("Venta registrada");

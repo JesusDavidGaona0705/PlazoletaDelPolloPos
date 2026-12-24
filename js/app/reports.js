@@ -3,16 +3,120 @@
 Object.assign(POSApp.prototype, {
   toggleVentasDesglose() {
     this.ventasDesgloseOpen = !this.ventasDesgloseOpen;
-    const d = document.getElementById("ventasDesglose"),
-      c = document.getElementById("ventasChevron");
-    const card = document.getElementById("ventasCard");
-    /* Abierta ocupa todo el ancho: en media columna las cifras no caben */
-    d.classList.toggle("active", this.ventasDesgloseOpen);
-    if (card) card.classList.toggle("wide", this.ventasDesgloseOpen);
-    c.className = this.ventasDesgloseOpen
+    this.ventasMetodo = null;
+    this.paintVentasDesglose();
+    this.fitDashboard();
+  },
+
+  /* Abierta ocupa todo el ancho: en media columna las cifras no caben */
+  paintVentasDesglose() {
+    const open = !!this.ventasDesgloseOpen;
+    document.getElementById("ventasDesglose").classList.toggle("active", open);
+    document.getElementById("ventasCard").classList.toggle("wide", open);
+    document.getElementById("ventasChevron").className = open
       ? "ic ic-chevron-up"
       : "ic ic-chevron-down";
-    this.fitDashboard();
+    const b = document.getElementById("ventasToggle");
+    if (b) b.setAttribute("aria-expanded", String(open));
+    this.renderVentasMetodo();
+  },
+
+  /* Tocar «Efectivo» o «Transferencia»: despliega lo que suma ese total (sin cerrar la tarjeta) */
+  toggleVentasMetodo(ev, metodo) {
+    if (ev) ev.stopPropagation();
+    this.ventasMetodo = this.ventasMetodo === metodo ? null : metodo;
+    this.renderVentasMetodo();
+  },
+
+  /* Ventas y abonos que forman el total de un método. Usa las mismas cuentas que dayTotals, así
+     que la suma de la lista es siempre el total que se ve arriba. */
+  metodoMovimientos(metodo) {
+    const cash = metodo === "efectivo";
+    const S = this.state;
+    const rows = [];
+    (S.sales || []).forEach((s) => {
+      const v = cash ? this.saleCash(s) : this.saleTransfer(s);
+      if (v)
+        rows.push({
+          id: s.id,
+          name: this.saleName(s),
+          ts: s.timestamp || 0,
+          v,
+          mixto: s.paymentMethod === "mixto",
+          saldo: this.saleAbonado(s) > 0,
+        });
+    });
+    (S.abonos || []).forEach((a) => {
+      const v = cash ? this.abonoCash(a) : this.abonoTransfer(a);
+      if (!v) return;
+      const cl = (S.clients || []).find((x) => x.id === a.clientId);
+      rows.push({
+        abono: true,
+        name: (cl && cl.name) || a.clientName || "Cliente",
+        ts: a.timestamp || 0,
+        v,
+        mixto: a.paymentMethod === "mixto",
+      });
+    });
+    return rows.sort((a, b) => b.ts - a.ts);
+  },
+
+  renderVentasMetodo() {
+    const box = document.getElementById("ventasMetodoLista");
+    if (!box) return;
+    const m = this.ventasDesgloseOpen ? this.ventasMetodo : null;
+    [["efectivo", "btnVentasEfectivo"], ["transferencia", "btnVentasTransferencia"]].forEach(
+      ([k, id]) => document.getElementById(id).setAttribute("aria-expanded", String(m === k)),
+    );
+    box.hidden = !m;
+    if (!m) {
+      box.innerHTML = "";
+      box._html = "";
+      return;
+    }
+    const rows = this.metodoMovimientos(m);
+    const word = m === "efectivo" ? "efectivo" : "transferencia";
+    const today = Utils.localDate(new Date(Utils.now()));
+    /* La cuenta va desde el último cierre: si es de otro día se muestra también la fecha */
+    const when = (ts) =>
+      Utils.localDate(new Date(ts)) === today
+        ? new Date(ts).toLocaleTimeString(CONFIG.locale, { hour: "2-digit", minute: "2-digit" })
+        : Utils.formatDate(ts);
+    const tag = (icon, t, cls = "") =>
+      `<span class="pay-tag ${cls}"><i class="ic ic-${icon}" aria-hidden="true"></i>${t}</span>`;
+    const html = rows.length
+      ? `<div class="mv-head">Pagado por ${word} · ${Utils.formatNumber(rows.length)} ${rows.length === 1 ? "movimiento" : "movimientos"}</div><div class="mv-list" tabindex="-1">${rows
+          .map((r) => {
+            const tags =
+              (r.abono ? tag("coins", "Abono") : "") +
+              (r.mixto ? tag("arrow-left-right", "Mixto", "mixed") : "") +
+              (r.saldo ? tag("coins", "Saldo") : "");
+            const inner = `<span class="mv-info"><b>${Utils.sanitizeInput(r.name)}</b><small>${when(r.ts)}${tags}</small></span><span class="mv-amt num">${Utils.formatCurrency(r.v)}</span>`;
+            return r.abono
+              ? `<div class="mv-row">${inner}</div>`
+              : `<button type="button" class="mv-row" data-id="${Utils.sanitizeInput(r.id)}">${inner}<i class="ic ic-chevron-right" aria-hidden="true"></i></button>`;
+          })
+          .join("")}</div>`
+      : `<div class="mv-empty">Todavía no hay pagos por ${word} desde el último cierre.</div>`;
+    /* Un toque dentro de la lista no debe cerrar la tarjeta */
+    box.onclick = (ev) => {
+      ev.stopPropagation();
+      const el = ev.target.closest("[data-id]");
+      if (el) this.showSaleDetail(el.dataset.id, false);
+    };
+    if (box._html === html) return;
+    /* Al llegar una venta se vuelve a pintar sin perder el desplazamiento ni el foco */
+    const old = box.querySelector(".mv-list");
+    const top = old ? old.scrollTop : 0;
+    const focus = box.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    box.innerHTML = html;
+    box._html = html;
+    const list = box.querySelector(".mv-list");
+    if (list) list.scrollTop = top;
+    if (focus) {
+      const el = Array.from(box.querySelectorAll("[data-id]")).find((x) => x.dataset.id === focus);
+      if (el) el.focus({ preventScroll: true });
+    }
   },
 
   /* «Pollos vendidos»: se abre igual que «Ventas de hoy» y muestra asados y broaster */
@@ -115,7 +219,7 @@ ${body}</body></html>`;
       ({ efectivo: "Efectivo", transferencia: "Transferencia", mixto: "Mixto" })[p] || p;
     const date = new Date().toLocaleDateString("es-CO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
     const ps = this.chickensSoldSplit();
-    const body = `<div class="stats">${stat("Ventas", m(totalVentas))}${stat("Transacciones", Utils.formatNumber(S.sales.length))}${stat("Pollos vendidos", Utils.formatChickens(ps.total))}${stat("Asados vendidos", Utils.formatChickens(ps.cooked))}${stat("Broaster vendidos", Utils.formatChickens(ps.fried))}${stat("Gastos", m(totalGastos))}${stat("Efectivo", m(efectivo))}${stat("Transferencia", m(transf))}${abonosTotal ? stat("Abonos incluidos", m(abonosTotal)) : ""}</div>
+    const body = `<div class="stats">${stat("Ventas", m(totalVentas))}${stat("Transacciones", Utils.formatNumber(S.sales.length))}${stat("Pollos vendidos", Utils.formatChickens(ps.total))}${stat("Asados vendidos", Utils.formatChickens(ps.cooked))}${stat("Broaster vendidos", Utils.formatChickens(ps.fried))}${stat("Gastos", m(totalGastos))}${stat("Efectivo", m(efectivo))}${stat("Transferencia", m(transf))}${abonosTotal ? stat("Abonos incluidos", m(abonosTotal)) : ""}${this.deliveryTotal() ? stat("Domicilios incluidos", m(this.deliveryTotal())) : ""}</div>
 <h2>Ventas</h2>
 <table><thead><tr><th>Hora</th><th>Cliente</th><th class="r">Productos</th><th>Método</th><th class="r">Total</th></tr></thead>
 <tbody>${S.sales.map((s) => `<tr><td>${Utils.formatDate(s.timestamp)}</td><td>${Utils.sanitizeInput(s.customer)}</td><td class="r">${s.items.length}</td><td>${metodo(s.paymentMethod)}</td><td class="r">${m(s.total)}</td></tr>`).join("") || '<tr><td colspan="5">Sin ventas</td></tr>'}</tbody></table>
@@ -132,7 +236,7 @@ ${(S.abonos || []).length ? `<h2>Abonos a deudas</h2>
 
   exportReportCSV() {
     const rows = [
-      ["Fecha", "Cliente", "Items", "Metodo", "Total", "Descuento"],
+      ["Fecha", "Cliente", "Items", "Metodo", "Total", "Descuento", "Domicilio"],
     ];
     this.state.sales.forEach((s) =>
       rows.push([
@@ -142,6 +246,7 @@ ${(S.abonos || []).length ? `<h2>Abonos a deudas</h2>
         s.paymentMethod,
         s.total,
         s.discount || 0,
+        this.saleDelivery(s),
       ]),
     );
     (this.state.abonos || []).forEach((a) =>
@@ -151,6 +256,7 @@ ${(S.abonos || []).length ? `<h2>Abonos a deudas</h2>
         0,
         a.paymentMethod,
         a.monto,
+        0,
         0,
       ]),
     );
@@ -228,10 +334,7 @@ ${(S.abonos || []).length ? `<h2>Abonos a deudas</h2>
     document.getElementById("dashPendientes").textContent = Utils.formatNumber(
       this.state.pendingSales.length,
     );
-    const vc = document.getElementById("ventasCard");
-    if (vc) vc.classList.toggle("wide", !!this.ventasDesgloseOpen);
-    const vd = document.getElementById("ventasDesglose");
-    if (vd) vd.classList.toggle("active", !!this.ventasDesgloseOpen);
+    this.paintVentasDesglose();
     this.fitDashboard();
     document.getElementById("cashExpected").textContent = Utils.formatCurrency(
       T.esperado,
@@ -290,9 +393,11 @@ ${(S.abonos || []).length ? `<h2>Abonos a deudas</h2>
     const S = this.state;
     const tv = this.dayTotals().ventas;
     const te = S.expenses.reduce((t, e) => t + e.amount, 0);
+    /* La venta promedio es de comida: el domicilio se muestra aparte */
+    const dom = this.deliveryTotal();
     const avg =
       S.sales.length > 0
-        ? S.sales.reduce((t, s) => t + s.total, 0) / S.sales.length
+        ? (S.sales.reduce((t, s) => t + s.total, 0) - dom) / S.sales.length
         : 0;
     const set = (id, v) => {
       const el = document.getElementById(id);
@@ -304,6 +409,10 @@ ${(S.abonos || []).length ? `<h2>Abonos a deudas</h2>
     set("repGastos", m(te));
     set("repUtilidad", m(tv - te));
     set("repPromedio", m(avg));
+    set("repPromedioSub", dom ? "sin contar domicilios" : "");
+    set("repDomicilios", m(dom));
+    const nd = S.sales.filter((s) => this.saleDelivery(s)).length;
+    set("repDomiciliosSub", nd ? `${Utils.formatNumber(nd)} ${nd === 1 ? "venta" : "ventas"} · ya incluidos en Ventas` : "ninguno hoy");
     const ut = document.getElementById("repUtilidad");
     if (ut) ut.style.color = tv - te < 0 ? "var(--danger)" : "";
 
