@@ -80,6 +80,24 @@ function sha256(str) {
   return H.map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
 }
 
+/* Contraseña de administrador de un equipo SIN cuentas: la crea cada negocio en su equipo y se guarda solo su
+   huella con sal. Con cuentas no se usa: entra cada persona con su correo. */
+const ADMIN_KEY = "pos_admin_key";
+function adminKeyHash(p, salt) {
+  let h = salt + String(p || "");
+  for (let i = 0; i < 2000; i++) h = sha256(salt + h);
+  return h;
+}
+function hasAdminPassword() {
+  return !!(Storage_get(ADMIN_KEY) || {}).h;
+}
+function setAdminPassword(p) {
+  const s = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+  return Storage_set(ADMIN_KEY, { s, h: adminKeyHash(p, s) });
+}
 function checkAdminPassword(p) {
-  return sha256(String(p || "")) === CONFIG.adminHash;
+  const k = Storage_get(ADMIN_KEY) || {};
+  return !!k.h && adminKeyHash(p, k.s) === k.h;
 }

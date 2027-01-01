@@ -1,4 +1,4 @@
-LA PLAZOLETA DEL POLLO - POS  (versión 2.13.0)
+LA PLAZOLETA DEL POLLO - POS  (versión 2.14.0)
 =============================================
 
 CONTENIDO DE ESTA CARPETA
@@ -8,7 +8,9 @@ CONTENIDO DE ESTA CARPETA
   sw.js, manifest.webmanifest, icons/ ... permiten instalarla como app y abrirla sin internet
   sounds/venta.mp3 ...... sonido al cobrar («Con mucho gusto»); se reemplaza con el mismo nombre
   vendor/ ............... iconos, tipografía y librería de Firebase (copias locales)
-  firebase-reglas-*.json  reglas de seguridad para pegar en Firebase
+  firebase-reglas-3-transicion.json ... reglas de Firebase para pegar ANTES de publicar la 2.14.0
+  firebase-reglas-3.json .............. reglas de Firebase definitivas (cuando todos tengan la 2.14.0)
+  vercel.json, .vercelignore .......... protecciones de la página y archivos que no se publican
 
 IMPORTANTE: sube la CARPETA COMPLETA a tu hosting. Si subes solo index.html también
 funciona, pero necesitará internet para cargar iconos y Firebase, y no se podrá instalar
@@ -24,30 +26,38 @@ PASO 1 - PUBLICAR LA PÁGINA (necesario para usarla en varios dispositivos)
   Opción B: arrastrar la carpeta a https://app.netlify.com/drop
   Abierta como archivo (file://) la sincronización y las cuentas pueden fallar.
 
-PASO 2 - REGLAS DE LA BASE DE DATOS (Firebase -> Realtime Database -> Reglas)
-  Ahora:     pega firebase-reglas-1-actual.json     y pulsa "Publicar".
-  En Authentication -> Método de acceso, activa "Anónimo".
-  (Si tu base está en "modo de prueba", esas reglas vencen a los 30 días y la
-   sincronización dejaría de funcionar de golpe.)
-
-PASO 3 (RECOMENDADO) - PROTEGER CON CUENTAS
+PASO 2 - CUENTAS
   1. En Firebase -> Authentication -> Método de acceso, activa "Correo electrónico/contraseña".
-  2. En la app (como administrador) pulsa el botón de nube -> "Cuentas del negocio"
-     -> escribe tu correo y una contraseña -> "Crear cuenta y proteger".
-  3. INMEDIATAMENTE pega en Firebase las reglas de firebase-reglas-2-con-cuentas.json y publica.
-     (Entre el paso 2 y el 3 cualquiera con el enlace podría crear la cuenta de administrador;
-      hazlos seguidos.)
-  4. Agrega a tus empleados desde la misma ventana ("Agregar persona"). Cada uno entra
-     con su correo y contraseña. Los empleados solo pueden vender y cobrar.
-  5. Los dispositivos que sigan con sesión anónima quedan bloqueados hasta que inicien sesión
-     con su cuenta (es lo esperado). Cuando todos hayan entrado, puedes desactivar "Anónimo"
-     en Authentication. En un dispositivo nuevo, pulsa "Entrar con una cuenta".
-     Los correos del equipo solo los puede leer el administrador.
-  Prueba las reglas en Firebase -> Realtime Database -> Reglas -> "Simulador de reglas".
+  2. En la app pulsa el botón de nube -> "Cuentas del negocio" -> escribe tu correo y una contraseña
+     -> "Crear cuenta y proteger". (Si ya tienes cuentas, este paso ya está hecho.)
+  3. Agrega a tus empleados desde la misma ventana ("Agregar persona"). Cada uno entra con su correo.
+     Los empleados solo pueden vender y cobrar; no ven gastos ni arqueos.
 
-CÓDIGO DEL NEGOCIO
-  Por defecto es "principal". Todos los dispositivos deben usar el mismo. Si lo cambias
-  (botón de nube), el dispositivo pasa a un espacio de datos nuevo y separado.
+PASO 3 - REGLAS DE LA BASE DE DATOS (son las que de verdad protegen los datos)
+  Se pegan en Firebase -> Realtime Database -> Reglas. Borra lo que haya, pega el archivo completo y
+  pulsa "Publicar". Hazlo en este orden:
+  1. ANTES de publicar la 2.14.0: pega firebase-reglas-3-transicion.json.
+     Funciona con la 2.13.0 y con la 2.14.0 a la vez. Haz una venta de prueba con una empleada y mira que
+     te llegue a ti.
+  2. Publica la 2.14.0.
+  3. Cuando TODOS los equipos muestren la versión 2.14.0 (botón de nube, al final), pega
+     firebase-reglas-3.json. Desde ahí solo el administrador puede leer gastos y arqueos.
+  Negocio nuevo sin cuentas: haz primero el paso 2 y enseguida pega firebase-reglas-3.json. Mientras no haya
+  administrador, el primero que cree una cuenta queda de administrador.
+
+  Si algo falla, cómo volver atrás:
+   - Con las reglas definitivas: pega otra vez firebase-reglas-3-transicion.json.
+   - Con las de transición: en GitHub abre el archivo firebase-reglas-2-con-cuentas.json de la versión
+     2.13.0 (historial), cópialo y pégalo.
+   - Con la página: en Vercel -> Deployments -> la versión anterior -> "Promote to Production". Antes pega
+     las reglas de transición.
+  Las ventas no se pierden en ningún caso: lo que no se pueda subir queda guardado en el equipo y se
+  reintenta solo.
+
+EQUIPO SIN CUENTAS
+  Si un equipo se usa sin cuentas, la primera vez que alguien entra como administrador crea la contraseña
+  de ese equipo (8 o más caracteres). Ya no existe una contraseña de fábrica. Si se olvida, lo mejor es
+  proteger el negocio con cuentas (paso 2).
 
 INSTALAR COMO APP
   Android (Chrome): menú ⋮ -> "Instalar app".   iPhone (Safari): Compartir -> "Agregar a inicio".
@@ -225,6 +235,22 @@ CAMBIOS 2.7.0 (factura en una hoja, vista previa del enlace y varias cajas)
   - REGLAS DE FIREBASE NUEVAS: pega firebase-reglas-2-con-cuentas.json en Firebase → Realtime Database
     → Reglas → Publicar. Los empleados ya no pueden modificar ni borrar ventas ni clientes (solo
     crearlos); cobrar un fiado y las mesas siguen funcionando. Hasta que las pegues todo sigue como antes.
+
+CAMBIOS 2.14.0 (seguridad)
+  - Reglas nuevas de Firebase: ver el paso 3. Hay que pegarlas; sin eso la protección queda a medias.
+  - Gastos y arqueos: los equipos de las empleadas ya no los piden ni los guardan.
+  - Cerrar sesión borra de ese equipo los datos del negocio (ventas, clientes, teléfonos). Vuelven a bajar al
+    entrar. Si hay cambios sin subir, avisa y NO borra nada.
+  - Un registro dañado o mal hecho en la nube ya no puede dañar la pantalla ni ejecutar código.
+  - Se quitaron de la ventana de nube las reglas, «Copiar reglas» y «Cambiar código». Todos los equipos usan
+    los mismos datos. Si un equipo tenía otro código, lo avisa, no sube nada y conserva
+    sus datos como están.
+  - Alertas: si la app falla en algún equipo, al administrador le sale un aviso en el botón de nube, con una
+    referencia (E-XXXX). No llevan datos de clientes, correos ni contraseñas.
+  - Los mensajes de error ya no muestran detalles internos.
+  - Ya no hay contraseña de administrador de fábrica en el código.
+  - Firebase actualizado a la 13.5.1.
+  - La página se publica con protecciones del navegador (vercel.json) y sin las notas ni las reglas.
 
 CAMBIOS 2.13.0 (más rápida)
   - Abre de una vez: después de la primera visita, la app sale de la copia guardada en el equipo, sin

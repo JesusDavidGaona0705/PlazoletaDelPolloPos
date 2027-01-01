@@ -28,15 +28,16 @@ Object.assign(POSApp.prototype, {
       noStock ? "out-of-stock" : "",
       p.favorite ? "favorite" : "",
     ].join(" ");
-    const picture = p.image
-      ? `<img src="${p.image}" class="product-image" alt="" loading="lazy" decoding="async">`
+    const src = Utils.imgSrc(p.image);
+    const picture = src
+      ? `<img src="${src}" class="product-image" alt="" loading="lazy" decoding="async">`
       : `<div class="product-image-placeholder">${Utils.iconHTML(this.emojiOf(p))}</div>`;
     const nv = p.hasVariants && p.variants ? p.variants.length : 0;
     return `
       <div class="${classes}" data-pid="${Utils.sanitizeInput(p.id)}" role="button" tabindex="0"
         aria-label="${Utils.sanitizeInput(p.name)}, ${Utils.formatCurrency(p.price)}"
         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"
-        onclick="app.handleProductClick('${p.id}')">
+        onclick="app.handleProductClick(this.dataset.pid)">
         ${stockAlert}
         <span class="in-cart-qty"></span>
         ${nv ? `<div class="product-variants-badge" title="${nv} opciones"><i class="ic ic-list"></i>${nv}</div>` : ""}
@@ -193,7 +194,7 @@ Object.assign(POSApp.prototype, {
         <div class="variant-options">${p.variants
           .map((v) => {
             const tp = p.price + v.price;
-            return `<div class="variant-option" onclick="app.selectVariant('${p.id}','${v.id}')"><div class="variant-emoji">${Utils.iconHTML(v.emoji || "ic:utensils")}</div><div class="variant-option-info"><div class="variant-option-name">${Utils.sanitizeInput(v.name)}</div><div class="variant-option-price">${Utils.formatCurrency(tp)}</div></div></div>`;
+            return `<div class="variant-option" data-pid="${Utils.sanitizeInput(p.id)}" data-vid="${Utils.sanitizeInput(v.id)}" onclick="app.selectVariant(this.dataset.pid,this.dataset.vid)"><div class="variant-emoji">${Utils.iconHTML(v.emoji || "ic:utensils")}</div><div class="variant-option-info"><div class="variant-option-name">${Utils.sanitizeInput(v.name)}</div><div class="variant-option-price">${Utils.formatCurrency(tp)}</div></div></div>`;
           })
           .join("")}</div>`;
     this.showModal("variantModal");

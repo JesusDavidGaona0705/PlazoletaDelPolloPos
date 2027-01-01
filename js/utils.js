@@ -195,6 +195,10 @@ const Utils = {
     d.textContent = String(input);
     return d.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   },
+  /* Foto de un producto: solo una imagen guardada en el registro o un archivo de la propia app; si no, "" */
+  imgSrc(v) {
+    return /^(data:image\/(jpeg|png|webp|gif);base64,[\w+/=]+|[\w-]+(\/[\w.-]+)*\.\w+)$/.test(v || "") ? v : "";
+  },
   validateNumber(value, min = 0) {
     const n = parseFloat(String(value).replace(/\./g, ""));
     return !isNaN(n) && n >= min ? n : null;

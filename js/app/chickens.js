@@ -383,7 +383,7 @@ Object.assign(POSApp.prototype, {
         (m) => `
         <div class="sale-item">
           <div class="sale-info">
-            <div class="sale-id">${m.type.toUpperCase()}</div>
+            <div class="sale-id">${Utils.sanitizeInput(String(m.type || "").toUpperCase())}</div>
             <div class="sale-details">
               ${Utils.formatDate(m.timestamp)} · de ${SOURCE_LABEL[m.source] || "asados"}${m.detail ? ` - ${Utils.sanitizeInput(m.detail)}` : ""}
             </div>
@@ -413,7 +413,7 @@ Object.assign(POSApp.prototype, {
         return `
         <div class="sale-item">
           <div class="sale-info">
-            <div class="sale-id">${u.type.toUpperCase()}</div>
+            <div class="sale-id">${Utils.sanitizeInput(String(u.type || "").toUpperCase())}</div>
             <div class="sale-details">
               ${Utils.formatDate(u.timestamp)} • ${qtyText(u.source || "cooked", u.quantity)}${note}${detail}
             </div>

@@ -28,47 +28,24 @@ const Cloud = (() => {
     inv: ["invoiceSeq"],
   };
   const NODES = COLS.concat(["stock", "cfg", "cnt", "meta"]);
-  /* Qué puede escribir cada rol (se usa para generar las reglas de Firebase) */
-  const EMP_NODES = [
-    "sales",
-    "pendingSales",
-    "abonos",
-    "clients",
-    "stock",
-    "cnt",
-    "activityLog",
-    "presence",
-    "openOrders",
-    "orderItems",
-  ];
-  const ADM_NODES = [
-    "products",
-    "expenses",
-    "usageHistory",
-    "mermas",
-    "stockHistory",
-    "arqueos",
-    "cfg",
-    "meta",
-    "archives",
-    "categories",
-    "settings",
-  ];
-  /* Qué puede hacer un empleado en cada nodo. Es la misma fuente para las reglas de Firebase
-     (rulesText) y para decidir qué sube este equipo (buildPush):
+  /* Qué puede hacer un empleado en cada nodo; lo que no está aquí solo lo escribe el administrador.
+     Debe coincidir con firebase-reglas-3.json:
        create       → solo crear registros nuevos (no modificar ni borrar)
        createDelete → crear y borrar, no modificar
-       rw           → leer y escribir
-       none         → solo el administrador escribe */
+       rw           → leer y escribir */
   const EMP_MODE = {
     sales: "create",
     clients: "create",
-    abonos: "create",
+    activityLog: "create",
     pendingSales: "createDelete",
-    activityLog: "createDelete",
+    stock: "rw",
+    cnt: "rw",
+    openOrders: "rw",
+    orderItems: "rw",
   };
-  const empMode = (n) =>
-    EMP_NODES.indexOf(n) >= 0 ? EMP_MODE[n] || "rw" : "none";
+  const empMode = (n) => EMP_MODE[n] || "none";
+  /* Solo los lee el administrador: un equipo con empleado no los pide ni los guarda */
+  const PRIV = ["expenses", "arqueos"];
   /* Una creación rechazada se vuelve a intentar pasado este tiempo (o al reconectar / «Reintentar») */
   const RETRY_MS = 60000;
   const LABEL = {
@@ -118,6 +95,7 @@ const Cloud = (() => {
     first = false,
     deniedNotified = false,
     dbUid = null,
+    dbRole = null,
     listenFailed = false;
   const denied = new Set();
   let R = {},
@@ -125,9 +103,9 @@ const Cloud = (() => {
     shadow = {},
     status = "local",
     statusMsg = "",
-    authNote = "",
     lastSync = null,
     devices = [],
+    alerts = {},
     pendingWrites = 0;
   let pushT = null,
     pullT = null,
@@ -144,10 +122,15 @@ const Cloud = (() => {
   const normCache = new Map();
   let invDeniedAt = 0;
   const t0 = Date.now();
-  const storeId = (() => {
+  const storeId = "principal";
+  /* Hasta la 2.13 se podía cambiar el código del negocio. Si este equipo guardaba datos con otro código, no se
+     sincroniza: sus datos quedan quietos aquí, sin mezclarse ni subirse. */
+  const otherCode = (() => {
     const c = LS("pos_store_code");
-    return /^[A-Za-z0-9_-]{3,40}$/.test(c || "") ? c : "principal";
+    return /^[A-Za-z0-9_-]{3,40}$/.test(c || "") && c !== storeId ? c : "";
   })();
+  /* Se mira antes de que la app guarde nada: unas huellas sin su copia parecerían borrados hechos aquí */
+  const hadState = !!LS("pos_state");
   const shKey = "pos_shadow_" + storeId;
   const deviceId = (() => {
     let d = LS("pos_device_id");
@@ -212,6 +195,7 @@ const Cloud = (() => {
       : list.sort((a, b) => orderOf(a) - orderOf(b));
   }
   function loadShadow() {
+    if (!hadState || otherCode) return {};
     try {
       return JSON.parse(LS(shKey) || "{}") || {};
     } catch (e) {
@@ -251,7 +235,15 @@ const Cloud = (() => {
   function endWait() {
     if (!waitOn || waitingFirst()) return;
     waitOn = false;
-    if (app.currentRole) app.render();
+    paint();
+  }
+  /* Un registro raro que impida dibujar no puede detener la sincronización */
+  function paint() {
+    try {
+      if (app.currentRole) app.render();
+    } catch (e) {
+      report(e);
+    }
   }
   /* Cambios de este equipo que aún no están en la nube: lo que falta por enviar, lo que se está
      enviando (sin confirmar) y lo que la nube rechazó. */
@@ -290,22 +282,55 @@ const Cloud = (() => {
       const t = pendingText(pi);
       if (t) title += " · " + t;
     }
+    const fallas = Object.keys(alerts).length;
+    if (fallas) {
+      if (cls === "online") cls = "connecting";
+      title += " · " + plural(fallas, "falla registrada", "fallas registradas");
+    }
     const d = document.getElementById("cloudDot");
     if (d) d.className = "cloud-dot " + cls;
     const b = document.getElementById("cloudBtn");
     if (b) b.title = title;
   }
+  /* ---------- errores y alertas ---------- */
+  /* Registra una falla para el administrador (nodo «errors», ventana ☁️) y devuelve una referencia corta.
+     Nunca lleva datos: se quita lo que va entre comillas, los correos, los números largos y las claves. */
+  const reported = new Set();
+  function report(e) {
+    const at = /js\/[\w/-]+\.js:\d+/.exec((e && e.stack) || "");
+    const m =
+      [e && e.code, (e && e.message) || (typeof e === "string" ? e : ""), at && at[0]]
+        .filter(Boolean)
+        .join(" ")
+        .replace(/".*"|'[^']*'|\S+@\S+|\d{5,}|[\w-]{25,}/gs, "…")
+        .slice(0, 300) || "error sin detalle";
+    let n = 7;
+    for (let i = 0; i < m.length; i++) n = (Math.imul(n, 31) + m.charCodeAt(i)) >>> 0;
+    const r = "E-" + (n & 0xffff).toString(16).toUpperCase().padStart(4, "0");
+    if (ref && emailUser() && !reported.has(r)) {
+      reported.add(r);
+      /* 20 casillas por cuenta: si ya está ocupada, la nube no acepta otra (no crece sin control) */
+      try {
+        ref
+          .child("errors/" + user.uid + "_" + (n % 20))
+          .set({ m, t: firebase.database.ServerValue.TIMESTAMP, v: APP_VERSION, r })
+          .catch(() => {});
+      } catch (x) {}
+    }
+    return r;
+  }
+  /* Mensaje para la pantalla: sin detalles internos */
+  const oops = (text, e) => text + " (Ref. " + report(e) + ")";
+  window.addEventListener("error", (e) => e.error && report(e.error));
+  window.addEventListener("unhandledrejection", (e) => {
+    if (!/Abort|NotAllowed/.test((e.reason && e.reason.name) || "")) report(e.reason);
+  });
   function fail(e) {
-    const code = (e && (e.code || e.message)) || String(e);
-    setStatus(
-      "error",
-      "Firebase rechazó la operación (" +
-        code +
-        "). Revisa las reglas de la base de datos y la autenticación.",
-    );
+    const msg = oops("No se pudo sincronizar. Tus cambios siguen guardados en este equipo.", e);
+    setStatus("error", msg);
     if (!errShown && typeof Toast !== "undefined") {
       errShown = true;
-      Toast.error("No se pudo sincronizar: " + code);
+      Toast.error(msg);
     }
   }
 
@@ -515,28 +540,52 @@ const Cloud = (() => {
   function noteDenied() {
     const list = Array.from(readDenied).map((n) => NODE_LABEL[n] || n);
     permNote =
-      "Las reglas de Firebase no permiten: " +
-      list.join(", ") +
-      ". Lo demás sí se sincroniza. Pega las reglas nuevas (Sincronización → Opciones avanzadas → Reglas).";
+      "Tu cuenta no tiene permiso para ver: " + list.join(", ") + ". Lo demás sí se sincroniza.";
     if (modalOpen()) renderModal();
     clearTimeout(noteDenied.t);
     noteDenied.t = setTimeout(() => {
-      Toast.warning("Faltan permisos en Firebase para: " + list.join(", "));
+      Toast.warning(permNote);
     }, 300);
   }
   /* Datos que llegan de la nube: ids seguros y valores conocidos (evita inyectar código) */
   const SAFE_ID = /^[\w.-]{1,64}$/;
+  /* Solo corrigen un valor de otro tipo: un registro válido queda idéntico y conserva su huella */
+  const asNum = (o, k) => {
+    if (k in o && typeof o[k] !== "number") o[k] = Number.isFinite(+o[k]) ? +o[k] : 0;
+  };
+  const asText = (o, k) => {
+    if (o[k] != null && typeof o[k] !== "string") o[k] = String(o[k]);
+  };
+  const isObj = (x) => !!x && typeof x === "object";
+  /* Sin estos textos las pantallas no se pueden dibujar: si faltan quedan vacíos */
+  const NEEDED = {
+    products: "name",
+    clients: "name",
+    categories: "name",
+    mermas: "type",
+    usageHistory: "type",
+  };
   function clean(c, e) {
     if (!e || typeof e !== "object") return null;
     if (e.id != null && !SAFE_ID.test(String(e.id))) return null;
+    const need = NEEDED[c];
+    if (need && typeof e[need] !== "string") e[need] = e[need] == null ? "" : String(e[need]);
     if (c === "sales" || c === "pendingSales") {
+      if (!Array.isArray(e.items)) e.items = [];
+      else if (!e.items.every(isObj)) e.items = e.items.filter(isObj);
+      e.items.forEach((i) => {
+        asText(i, "name");
+        asNum(i, "quantity");
+        asNum(i, "price");
+      });
+      asText(e, "customer");
       if (!["pagado", "pendiente"].includes(e.status))
         e.status = c === "sales" ? "pagado" : "pendiente";
       if (!["efectivo", "transferencia", "mixto"].includes(e.paymentMethod))
         e.paymentMethod = "efectivo";
       if (e.clientId != null && !SAFE_ID.test(String(e.clientId)))
         e.clientId = null;
-      (e.items || []).forEach((i) => delete i.image);
+      e.items.forEach((i) => delete i.image);
       if (e.invoiceName != null) e.invoiceName = String(e.invoiceName).slice(0, 40);
       e.abonado = Math.max(0, +e.abonado || 0);
       /* Domicilio (2.11.0): se normaliza SOLO si la venta lo trae. Nunca se agrega a las demás: un
@@ -569,9 +618,23 @@ const Cloud = (() => {
         .filter((x) => x && SAFE_ID.test(String(x.id)))
         .map((x) => ({ id: String(x.id), m: +x.m || 0 }));
     }
-    if (c === "products" && e.subgroup != null) {
-      e.subgroup = String(e.subgroup).trim().slice(0, 30);
-      if (!e.subgroup) delete e.subgroup;
+    if (c === "products") {
+      if (e.subgroup != null) {
+        e.subgroup = String(e.subgroup).trim().slice(0, 30);
+        if (!e.subgroup) delete e.subgroup;
+      }
+      asText(e, "category");
+      asNum(e, "price");
+      if (e.image && !Utils.imgSrc(e.image)) e.image = null;
+      if ((e.hasVariants || e.variants) && !Array.isArray(e.variants)) e.variants = [];
+      if (e.variants) {
+        if (!e.variants.every(isObj)) e.variants = e.variants.filter(isObj);
+        e.variants.forEach((v) => {
+          if (!SAFE_ID.test(String(v.id))) v.id = String(v.id).replace(/[^\w.-]/g, "_").slice(0, 64) || "_";
+          asText(v, "name");
+          asNum(v, "price");
+        });
+      }
     }
     if (c === "orderItems") {
       if (!SAFE_ID.test(String(e.orderId || ""))) return null;
@@ -583,6 +646,7 @@ const Cloud = (() => {
       if (e.batch != null && !SAFE_ID.test(String(e.batch))) e.batch = null;
       e.quantity = Math.max(0, Math.round(+e.quantity || 0));
       e.price = +e.price || 0;
+      asText(e, "name");
       e.chickenUnits = +e.chickenUnits || 0;
       if (!["raw", "cooked", "fried"].includes(e.chickenSource))
         e.chickenSource = null;
@@ -593,6 +657,16 @@ const Cloud = (() => {
       e.name = e.name == null ? null : String(e.name).slice(0, 40);
     }
     return e;
+  }
+  /* Registro de la nube ya saneado, o null si no sirve. La clave tiene que ser la de su propio id: si no,
+     un registro falso podría duplicar o tapar la venta de otro. Lo que no sirve se ignora; no se borra allá. */
+  function parseRec(c, k, str) {
+    try {
+      const e = clean(c, JSON.parse(str));
+      return e && key(e.id) === k ? e : null;
+    } catch (x) {
+      return null;
+    }
   }
   const isDenied = (e) =>
     !!(
@@ -607,10 +681,7 @@ const Cloud = (() => {
     const list = Array.isArray(S[c]) ? S[c] : (S[c] = []);
     const i = list.findIndex((e) => key(e.id) === k);
     const str = (R[c] || {})[k];
-    let e = null;
-    try {
-      e = str !== undefined ? clean(c, JSON.parse(str)) : null;
-    } catch (x) {}
+    const e = str !== undefined ? parseRec(c, k, str) : null;
     if (!e) return;
     if (c === "products") e.stock = i >= 0 ? list[i].stock : e.stock || 0;
     if (i >= 0) list[i] = e;
@@ -618,7 +689,7 @@ const Cloud = (() => {
     S[c] = sortCol(c, list);
     shadow[c + "/" + k] = hash(ser(e, c));
     app.persistLocal();
-    if (app.currentRole) app.render();
+    paint();
   }
   function noteRejected() {
     if (deniedNotified || !rejected.size) return;
@@ -726,7 +797,7 @@ const Cloud = (() => {
       );
       if (!res || !res.committed) return null;
       const n = +res.snapshot.val();
-      if (!n) return null;
+      if (!n || !ready) return null; /* !ready: se cerró la sesión mientras tanto */
       shadow["cnt/inv"] = n; /* ya está en la nube: no subir otro incremento */
       persistShadow();
       return n;
@@ -789,11 +860,8 @@ const Cloud = (() => {
       rh = hash(str),
       m = normCache.get(p);
     if (m && m[0] === rh) return m[1];
-    let nh = rh;
-    try {
-      const e = clean(c, JSON.parse(str));
-      if (e) nh = hash(ser(e, c));
-    } catch (x) {}
+    const e = parseRec(c, k, str);
+    const nh = e ? hash(ser(e, c)) : ""; /* "" = no sirve: nunca coincide con una huella */
     normCache.set(p, [rh, nh]);
     return nh;
   }
@@ -802,7 +870,10 @@ const Cloud = (() => {
     const S = app.state;
     let changed = false,
       newSales = 0;
-    const want = (n) => !readDenied.has(n) && (!only || only.has(n));
+    const want = (n) =>
+      !readDenied.has(n) &&
+      !(dbRole === "employee" && PRIV.includes(n)) &&
+      (!only || only.has(n));
     /* Rutas que este equipo está enviando: se revisan cuando la nube confirme */
     const busy = new Set();
     inflight.forEach((u) => u.forEach(([p]) => busy.add(p)));
@@ -812,13 +883,11 @@ const Cloud = (() => {
       if (adopt) {
         const out = [];
         for (const k in rm) {
-          try {
-            const ce = clean(c, JSON.parse(rm[k]));
-            if (ce) {
-              out.push(ce);
-              shadow[c + "/" + k] = hash(ser(ce, c));
-            }
-          } catch (e) {}
+          const ce = parseRec(c, k, rm[k]);
+          if (ce) {
+            out.push(ce);
+            shadow[c + "/" + k] = hash(ser(ce, c));
+          }
         }
         Object.keys(shadow).forEach((p) => {
           if (p.indexOf(c + "/") === 0 && !(p.slice(c.length + 1) in rm))
@@ -856,13 +925,11 @@ const Cloud = (() => {
         const sR = remoteHash(c, k, str);
         const loc = byKey.get(k);
         if (sR === sS && !(lk && loc && hash(ser(loc, c)) !== sR)) continue;
-        let e;
-        try {
-          e = clean(c, JSON.parse(str));
-        } catch (x) {
+        const e = parseRec(c, k, str);
+        if (!e) {
+          if (!loc) delete shadow[p]; /* sin huella no parece un borrado hecho aquí */
           continue;
         }
-        if (!e) continue;
         if (!loc) {
           list.push(e);
           byKey.set(k, e);
@@ -963,7 +1030,7 @@ const Cloud = (() => {
     if (changed) {
       app.persistLocal();
       persistShadow();
-      if (app.currentRole) app.render();
+      paint();
       if (newSales > 0 && !adopt)
         Toast.info(
           '' +
@@ -1159,20 +1226,53 @@ const Cloud = (() => {
     if (staffKnown) return me ? me.r : null;
     return LS("pos_role_" + user.uid);
   };
-  function ensureDb() {
+  function ensureDb(role) {
+    if (otherCode) {
+      if (!paused)
+        Toast.warning(
+          "Este equipo no está conectado con los datos del negocio. Avísale al administrador.",
+        );
+      paused = true;
+      setStatus(
+        "paused",
+        "Este equipo guardaba sus datos con otro código («" +
+          otherCode +
+          "»). Siguen guardados aquí, pero no se suben ni se mezclan con los del negocio. Pide ayuda antes de seguir usándolo.",
+      );
+      return;
+    }
     const uid = user ? user.uid : null;
-    if (dbStarted && (listenFailed || dbUid !== uid)) stopDb();
+    if (dbStarted && (listenFailed || dbUid !== uid || dbRole !== role)) stopDb();
     listenFailed = false;
-    startDb();
+    startDb(role);
+  }
+  /* Quita de este equipo lo que solo ve el administrador, junto con su huella (si quedara la huella sola,
+     parecería un borrado). Lo que aún no ha subido se conserva. */
+  function dropPriv() {
+    let n = 0;
+    PRIV.forEach((c) => {
+      app.state[c] = (app.state[c] || []).filter((e) => {
+        const p = c + "/" + key(e.id);
+        if (shadow[p] !== hash(ser(e, c))) return true;
+        delete shadow[p];
+        n++;
+        return false;
+      });
+    });
+    if (!n) return;
+    writeShadow();
+    app.persistLocal();
   }
   const failListen = (e) => {
     listenFailed = true;
     fail(e);
   };
-  function startDb() {
+  function startDb(role) {
     if (dbStarted) return;
     dbStarted = true;
     dbUid = user ? user.uid : null;
+    dbRole = role;
+    if (role === "employee") dropPriv();
     db.ref(".info/connected").on("value", (s) => {
       connected = !!s.val();
       onConn();
@@ -1184,7 +1284,11 @@ const Cloud = (() => {
       },
       () => {},
     );
-    NODES.forEach((n) =>
+    NODES.forEach((n) => {
+      if (role === "employee" && PRIV.includes(n)) {
+        got[n] = 1;
+        return;
+      }
       ref.child(n).on(
         "value",
         (snap) => {
@@ -1193,16 +1297,33 @@ const Cloud = (() => {
           queuePull();
         },
         (e) => {
-          /* Un nodo sin permiso (reglas viejas) no debe detener toda la sincronización */
-          if (!isDenied(e)) return failListen(e);
+          /* Un nodo sin permiso (reglas viejas) no debe detener toda la sincronización. «meta» sí: sin
+             ella parecería una nube vacía y se subiría todo encima. */
+          if (!isDenied(e) || n === "meta") return failListen(e);
           readDenied.add(n);
           denied.add(n);
           got[n] = 1;
           noteDenied();
           queuePull();
         },
-      ),
-    );
+      );
+    });
+    if (role === "admin" && emailUser())
+      ref.child("errors").on(
+        "value",
+        (snap) => {
+          const before = Object.keys(alerts).length;
+          alerts = snap.val() || {};
+          const n = Object.keys(alerts).length;
+          if (n > before)
+            Toast.warning(
+              "La app registró " + plural(n, "falla", "fallas") + ". Toca ☁️ para ver el detalle",
+            );
+          refreshIndicator();
+          if (modalOpen()) renderModal();
+        },
+        () => {},
+      );
     ref.child("presence").on(
       "value",
       (snap) => {
@@ -1253,7 +1374,7 @@ const Cloud = (() => {
   function stopDb() {
     if (!dbStarted) return;
     try {
-      NODES.concat(["presence", "staff", "accounts"]).forEach((n) =>
+      NODES.concat(["presence", "staff", "accounts", "errors"]).forEach((n) =>
         ref.child(n).off(),
       );
       if (user) ref.child("staff/" + user.uid).off();
@@ -1264,6 +1385,9 @@ const Cloud = (() => {
     first = false;
     got = {};
     R = {};
+    alerts = {};
+    readDenied.clear();
+    permNote = "";
     connected = false;
     clearTimeout(pushT);
     clearTimeout(pullT);
@@ -1519,8 +1643,12 @@ const Cloud = (() => {
       if (staffKnown) provisional = false;
       rememberEmail(user.email);
       denied.clear();
-      ensureDb();
-      app.loginFromCloud(r, user.email, me && me.n);
+      ensureDb(r);
+      try {
+        app.loginFromCloud(r, user.email, me && me.n);
+      } catch (e) {
+        report(e); /* no se pudo dibujar algo: la sesión y la sincronización siguen */
+      }
       if (r === "admin")
         loadRequests().then(() => {
           const n = Object.keys(requests).length;
@@ -1565,12 +1693,10 @@ const Cloud = (() => {
     } catch (e) {
       /* Sin SDK no se puede confirmar nada: se conserva el rol guardado (admin o empleado) y se
          trabaja sin sincronizar; en la próxima apertura con internet se confirma. */
-      if (!(provisional && app.currentRole)) app.setAccountsMode(false);
+      if (!(provisional && app.currentRole)) app.setAccountsMode(accountsFlag());
       setStatus(
         "local",
-        "No se pudo cargar Firebase (" +
-          e.message +
-          "). La app sigue funcionando sin sincronizar.",
+        "No se pudo conectar con la nube. La app sigue guardando todo en este equipo.",
       );
       return;
     }
@@ -1585,9 +1711,7 @@ const Cloud = (() => {
           try {
             await withTimeout(auth.signInAnonymously(), 8000);
             user = auth.currentUser;
-          } catch (e) {
-            authNote = (e && (e.code || e.message)) || "";
-          }
+          } catch (e) {} /* si no está permitido entrar sin cuenta, se sigue sin nube */
         }
         auth.onAuthStateChanged(onUser);
       }
@@ -1605,7 +1729,10 @@ const Cloud = (() => {
       });
       window.addEventListener("pagehide", writeShadow);
     } catch (e) {
-      setStatus("error", (e && e.message) || String(e));
+      setStatus(
+        "error",
+        oops("No se pudo iniciar la sincronización. La app sigue guardando en este equipo.", e),
+      );
     }
   }
 
@@ -1619,11 +1746,14 @@ const Cloud = (() => {
     "auth/network-request-failed": "Sin conexión con el servicio de cuentas.",
     "auth/email-already-in-use": "Ese correo ya tiene una cuenta.",
     "auth/weak-password": "La contraseña debe tener al menos 6 caracteres.",
-    "auth/operation-not-allowed":
-      "Activa «Correo electrónico/contraseña» en Firebase → Authentication → Método de acceso.",
+    "auth/operation-not-allowed": "El acceso con correo no está activado. Mira el LEEME, paso 3.",
     "auth/user-disabled": "Esta cuenta está deshabilitada.",
   };
-  const authMsg = (c) => AUTH_MSG[c] || "No se pudo completar (" + c + ")";
+  const authMsg = (e) =>
+    AUTH_MSG[e && e.code] ||
+    (isDenied(e)
+      ? "Tu cuenta no tiene permiso para hacer esto."
+      : oops("No se pudo completar. Inténtalo de nuevo.", e));
   const $ = (id) => document.getElementById(id);
   const val = (id) => ($(id) ? $(id).value : "").trim();
   function formErr(m) {
@@ -1664,7 +1794,7 @@ const Cloud = (() => {
         err.code || "",
       );
       formErr(
-        authMsg(err.code) +
+        authMsg(err) +
           (bad ? " Si la olvidaste, pulsa «¿Olvidaste tu contraseña?»." : ""),
       );
     } finally {
@@ -1725,7 +1855,7 @@ const Cloud = (() => {
       await sendResetMail(e);
       showResetSent(e);
     } catch (err) {
-      formErr(authMsg(err.code));
+      formErr(authMsg(err));
     }
   }
   async function resendReset() {
@@ -1735,13 +1865,13 @@ const Cloud = (() => {
       Toast.success("Correo reenviado");
       startResetCountdown();
     } catch (err) {
-      Toast.error(authMsg(err.code));
+      Toast.error(authMsg(err));
     }
   }
   async function signOut() {
     clearChosen();
     try {
-      if (auth) await auth.signOut();
+      if (auth) await withTimeout(auth.signOut(), 5000);
     } catch (e) {}
     user = null;
     if (accountsMode()) {
@@ -1749,10 +1879,75 @@ const Cloud = (() => {
       setStatus("paused", "Inicia sesión con tu cuenta para sincronizar.");
     }
   }
-  function onLogout() {
-    clearChosen();
-    if (accountsMode()) signOut();
+  /* ¿Cuántos cambios de este equipo no están en la nube? No depende del rol: cuenta también lo que hizo el
+     administrador aquí y quien tiene la sesión no puede subir. */
+  function unsynced() {
+    const paths = new Set(Object.keys(buildPush(true).up));
+    inflight.forEach((u) => u.forEach(([p]) => paths.add(p)));
+    rejected.forEach((r, p) => paths.add(p));
+    const { ent, num } = flat();
+    for (const p in ent) {
+      /* Con empleado conectado, en lo que no puede modificar ya mandó la copia de la nube: no falta nada */
+      if (dbRole === "employee" && ready && empMode(p.split("/")[0]) !== "rw" && inRemote(p)) continue;
+      if (shadow[p] === undefined ? !inRemote(p) : shadow[p] !== hash(ent[p])) paths.add(p);
+    }
+    for (const p in shadow) {
+      const c = p.split("/")[0];
+      /* La bitácora se recorta sola a 200: no es un borrado de nadie */
+      if (c === "cfg" ? num[p] !== shadow[p] : COLS.includes(c) && c !== "activityLog" && !(p in ent))
+        paths.add(p);
+    }
+    return paths.size;
   }
+  /* Antes de cerrar sesión: sube lo que falte (4 s como máximo) y dice cuántos cambios siguen sin subir */
+  async function pendingToLeave() {
+    if (!accountsMode() || otherCode) return 0;
+    if (ready && connected && !paused) {
+      clearTimeout(pushT);
+      push();
+      for (let i = 0; i < 16 && unsynced(); i++) await new Promise((r) => setTimeout(r, 250));
+    }
+    return unsynced();
+  }
+  /* Borra de este equipo los datos del negocio. Primero se deja de escuchar y de guardar; después se quitan
+     a la vez la copia y sus huellas: las huellas solas parecerían borrados y se subirían a la nube. */
+  function wipe() {
+    /* La copia de antes de unirse a la nube solo se borra si todo lo suyo ya está allá */
+    const old = Storage_get("pos_state_before_cloud");
+    const lost =
+      old &&
+      ["sales", "pendingSales", "abonos", "clients", "expenses"].some((c) =>
+        (old[c] || []).some((e) => !inRemote(c + "/" + key(e.id))),
+      );
+    stopDb();
+    clearTimeout(shT);
+    shadow = {};
+    normCache.clear();
+    LSdel(shKey);
+    LSdel("pos_state");
+    LSdel("pos_backup_auto");
+    if (!lost) LSdel("pos_state_before_cloud");
+    app.state = app.emptyState();
+  }
+  async function onLogout() {
+    const clear = accountsMode() && !otherCode && !unsynced();
+    clearChosen();
+    if (!accountsMode()) return;
+    if (clear) wipe();
+    await signOut();
+    if (clear) app.reloadPage(); /* lo dibujado en pantalla también se va */
+  }
+  /* Otra pestaña cerró la sesión y borró los datos: aquí también, salvo que falte algo por subir */
+  window.addEventListener("storage", (e) => {
+    if (e.key !== "pos_state" || e.newValue !== null || !app || !accountsMode() || otherCode) return;
+    if (unsynced()) {
+      app.persistLocal();
+      writeShadow();
+      return;
+    }
+    wipe();
+    app.reloadPage();
+  });
   /* «Continuar como …»: usar la sesión que Firebase recordó en este equipo */
   function continueSession() {
     if (!emailUser()) {
@@ -1773,24 +1968,6 @@ const Cloud = (() => {
       em.focus();
     }
     if ($("accPass")) $("accPass").value = "";
-  }
-  async function checkPassword(p) {
-    if (
-      accountsMode() &&
-      emailUser() &&
-      firebase.auth &&
-      firebase.auth.EmailAuthProvider
-    ) {
-      try {
-        await user.reauthenticateWithCredential(
-          firebase.auth.EmailAuthProvider.credential(user.email, p),
-        );
-        return true;
-      } catch (e) {
-        return false;
-      }
-    }
-    return checkAdminPassword(p);
   }
   let requests = {};
   function loadRequests() {
@@ -1817,7 +1994,7 @@ const Cloud = (() => {
       await loadRequests();
       renderModal();
     } catch (err) {
-      Toast.error(authMsg(err.code || err.message));
+      Toast.error(authMsg(err));
     }
   }
   async function rejectRequest(uid) {
@@ -1826,7 +2003,7 @@ const Cloud = (() => {
       await loadRequests();
       renderModal();
     } catch (err) {
-      Toast.error(authMsg(err.code || err.message));
+      Toast.error(authMsg(err));
     }
   }
   async function sendReset(email) {
@@ -1835,7 +2012,7 @@ const Cloud = (() => {
       await auth.sendPasswordResetEmail(email);
       Toast.success("Correo para cambiar la contraseña enviado a " + email);
     } catch (err) {
-      Toast.error(authMsg(err.code || err.message));
+      Toast.error(authMsg(err));
     }
   }
   function resetMine() {
@@ -1867,7 +2044,7 @@ const Cloud = (() => {
       nm = val("accNewName").slice(0, 40),
       p = ($("accNewPass") || { value: "" }).value;
     if (!auth) {
-      Toast.error("Sin conexión con Firebase");
+      Toast.error("Sin conexión con la nube");
       return;
     }
     if (!e || p.length < 6) {
@@ -1887,9 +2064,7 @@ const Cloud = (() => {
       staffKnown = true;
       me = rec;
       staff = Object.assign({}, staff, { [user.uid]: rec });
-      Toast.success(
-        "Cuenta de administrador creada. Ahora actualiza las reglas de Firebase (abajo).",
-      );
+      Toast.success("Cuenta de administrador creada");
       gate();
       renderModal();
     } catch (err) {
@@ -1897,7 +2072,7 @@ const Cloud = (() => {
         Toast.error(
           "Ese correo ya existe con otra contraseña. Escribe la contraseña que tenía.",
         );
-      else Toast.error(authMsg(err.code || err.message));
+      else Toast.error(authMsg(err));
     }
   }
   async function addStaff() {
@@ -1926,7 +2101,7 @@ const Cloud = (() => {
       if ($("accNewName")) $("accNewName").value = "";
     } catch (err) {
       if (err.code === "pos/exists-other-password") Toast.warning(EXISTS_MSG);
-      else Toast.error(authMsg(err.code || err.message));
+      else Toast.error(authMsg(err));
     } finally {
       if (sec) {
         try {
@@ -1952,7 +2127,7 @@ const Cloud = (() => {
       Toast.success(clean ? "Nombre guardado: " + clean : "Nombre quitado");
       renderModal();
     } catch (err) {
-      Toast.error(authMsg(err.code || err.message));
+      Toast.error(authMsg(err));
     }
   }
   async function removeStaff(uid) {
@@ -1970,93 +2145,7 @@ const Cloud = (() => {
       await ref.child("staff/" + uid).remove();
       Toast.success("Acceso retirado");
     } catch (err) {
-      Toast.error(authMsg(err.code || err.message));
-    }
-  }
-
-  /* ---------- reglas recomendadas de Firebase ---------- */
-  function rulesText(mode) {
-    if (mode === "A")
-      return JSON.stringify(
-        {
-          rules: {
-            pos: {
-              $store: { ".read": "auth != null", ".write": "auth != null" },
-            },
-          },
-        },
-        null,
-        2,
-      );
-    const S =
-      "auth != null && root.child('pos').child($store).child('staff').child(auth.uid).exists()";
-    const A =
-      "auth != null && root.child('pos').child($store).child('staff').child(auth.uid).child('r').val() === 'admin'";
-    const BOOT = "!root.child('pos').child($store).child('staff').exists()";
-    const node = {
-      accounts: {
-        ".read": "auth != null",
-        ".write":
-          "auth != null && (" +
-          A.replace("auth != null && ", "") +
-          " || (" +
-          BOOT +
-          " && newData.val() === true))",
-        ".validate": "newData.val() === true",
-      },
-      staff: {
-        ".read": A,
-        $uid: {
-          ".read": "auth != null && auth.uid === $uid",
-          ".write":
-            "auth != null && (" +
-            A.replace("auth != null && ", "") +
-            " || (auth.uid === $uid && newData.child('r').val() === 'admin' && !root.child('pos').child($store).child('staff').exists()))",
-          ".validate":
-            "newData.child('r').val() === 'admin' || newData.child('r').val() === 'employee'",
-        },
-      },
-    };
-    node.requests = {
-      ".read": A,
-      $uid: {
-        ".write":
-          "auth != null && (auth.uid === $uid || " +
-          A.replace("auth != null && ", "") +
-          ")",
-        ".validate": "newData.hasChildren(['e','t'])",
-      },
-    };
-    /* Empleados: crean ventas, abonos y clientes pero no los modifican ni borran (eso es del admin, igual que en la app).
-       Pendientes y bitácora: crear y borrar (cobrar un fiado lo mueve a ventas; la bitácora recorta lo viejo). */
-    const only = (cond) => ({
-      ".read": S,
-      $id: { ".write": "(" + A + ") || (" + S + " && " + cond + ")" },
-    });
-    EMP_NODES.forEach((n) => {
-      /* Misma tabla que usa la app al subir (empMode): ventas, clientes y abonos solo crear;
-         pendientes y bitácora crear y borrar; lo demás leer y escribir */
-      const m = empMode(n);
-      if (m === "create") node[n] = only("!data.exists()");
-      else if (m === "createDelete")
-        node[n] = only("(!data.exists() || !newData.exists())");
-      else node[n] = { ".read": S, ".write": S };
-    });
-    ADM_NODES.forEach((n) => {
-      node[n] = { ".read": n === "archives" ? A : S, ".write": A };
-    });
-    return JSON.stringify({ rules: { pos: { $store: node } } }, null, 2);
-  }
-  function copyRules() {
-    const t = $("rulesTxt");
-    if (!t) return;
-    t.select();
-    try {
-      navigator.clipboard.writeText(t.value);
-      Toast.success("Reglas copiadas");
-    } catch (e) {
-      document.execCommand && document.execCommand("copy");
-      Toast.success("Reglas copiadas");
+      Toast.error(authMsg(err));
     }
   }
 
@@ -2101,7 +2190,7 @@ const Cloud = (() => {
           '"><i class="ic ic-triangle-alert"></i> ' +
           esc(pText) +
           (pi.rejected
-            ? ". Revisa que estén pegadas las reglas de Firebase actuales y pulsa «Reintentar»."
+            ? ". Pulsa «Reintentar»."
             : "") +
           "</p>"
         : "") +
@@ -2110,13 +2199,6 @@ const Cloud = (() => {
         ? '<p class="sync-note" style="color:var(--warning,#f59e0b)"><i class="ic ic-triangle-alert"></i> ' +
           esc(permNote) +
           "</p>"
-        : "") +
-      (/operation-not-allowed|admin-restricted|configuration-not-found/.test(
-        authNote,
-      )
-        ? '<p class="sync-note">El inicio de sesión anónimo no está activado (' +
-          esc(authNote) +
-          `). Si tus reglas exigen sesión, actívalo en Firebase → Authentication → Método de acceso → Anónimo.</p>`
         : "") +
       '<p class="sync-note">' +
       (pi.pending || pi.rejected
@@ -2152,22 +2234,32 @@ const Cloud = (() => {
             class="btn btn-outline btn-sm"
             style="margin-top:.4rem"
             onclick="Cloud.resetMine()"><i class="ic ic-key-round"></i> Cambiar mi contraseña</button></div>`;
-    let adv = "";
-    if (admin) {
-      adv +=
-        `<div class="form-group">
-        <label class="form-label">Código del negocio</label><input class="form-input"
-        id="syncCode"
-        value="` +
-        esc(storeId) +
-        `" autocapitalize="off"
-        autocomplete="off"
-        spellcheck="false"><p class="sync-note"><i class="ic ic-triangle-alert"></i> Solo cámbialo si sabes lo que haces: todos los dispositivos deben usar el mismo código. Pide la contraseña de administrador.</p>
-        </div><button
-            class="btn btn-outline"
-            style="width:100%"
-            onclick="Cloud.saveCode()">Cambiar código</button>`;
-    }
+    const fallas = Object.keys(alerts);
+    if (admin && fallas.length)
+      h +=
+        '<div class="form-group"><label class="form-label"><i class="ic ic-triangle-alert"></i> Fallas de la app (' +
+        fallas.length +
+        ')</label><p class="sync-note">Si se repiten, envíale estas referencias a quien te ayuda con la app.</p>' +
+        fallas
+          .map((k) => {
+            const a = alerts[k] || {},
+              s = (staff || {})[k.slice(0, k.lastIndexOf("_"))] || {};
+            return (
+              '<div class="sync-dev sync-staff"><span><b>' +
+              esc(a.r) +
+              "</b> <small>" +
+              esc(s.n || "Sin nombre") +
+              " · " +
+              esc(Utils.formatDate(+a.t || 0)) +
+              " · v" +
+              esc(a.v) +
+              "<br>" +
+              esc(a.m) +
+              "</small></span></div>"
+            );
+          })
+          .join("") +
+        '<button class="btn btn-outline btn-sm" style="margin-top:.4rem" data-act="clearAlerts">Borrar lista</button></div>';
     if (admin && auth) {
       h += `<div class="sync-sep">
           </div>
@@ -2175,7 +2267,7 @@ const Cloud = (() => {
           <label class="form-label"><i class="ic ic-lock"></i> Cuentas del negocio</label>`;
       if (!acc) {
         h +=
-          `<p class="sync-note">Ahora cualquiera con el enlace y el código puede entrar. Crea la cuenta del administrador para exigir correo y contraseña (los empleados se agregan después).</p>` +
+          `<p class="sync-note">Ahora cualquiera con el enlace puede entrar. Crea la cuenta del administrador para exigir correo y contraseña (los empleados se agregan después).</p>` +
           `<input
               class="form-input"
               id="accNewEmail"
@@ -2212,17 +2304,17 @@ const Cloud = (() => {
               " · " +
               (s.r === "admin" ? "admin" : "empleado") +
               "</small></span>" +
-              '<button class="btn btn-outline btn-sm" title="Nombre que sale en las facturas" onclick="Cloud.setStaffName(\'' +
+              '<button class="btn btn-outline btn-sm" title="Nombre que sale en las facturas" data-act="setStaffName" data-uid="' +
               esc(uid) +
-              "')\"><i class='ic ic-pencil'></i></button>" +
-              '<button class="btn btn-outline btn-sm" title="Enviar correo para cambiar la contraseña" onclick="Cloud.resetStaff(\'' +
+              "\"><i class='ic ic-pencil'></i></button>" +
+              '<button class="btn btn-outline btn-sm" title="Enviar correo para cambiar la contraseña" data-act="resetStaff" data-uid="' +
               esc(uid) +
-              "')\"><i class='ic ic-key-round'></i></button>" +
+              "\"><i class='ic ic-key-round'></i></button>" +
               (user && uid === user.uid
                 ? ""
-                : '<button class="btn btn-outline btn-sm" onclick="Cloud.removeStaff(\'' +
+                : '<button class="btn btn-outline btn-sm" data-act="removeStaff" data-uid="' +
                   esc(uid) +
-                  "')\">Quitar</button>") +
+                  "\">Quitar</button>") +
               "</div>"
             );
           })
@@ -2235,12 +2327,12 @@ const Cloud = (() => {
               '</span><span><select class="form-select" id="reqRole_' +
               esc(uid) +
               '"><option value="employee">Empleado</option><option value="admin">Admin</option></select> ' +
-              '<button class="btn btn-primary btn-sm" onclick="Cloud.approveRequest(\'' +
+              '<button class="btn btn-primary btn-sm" data-act="approveRequest" data-uid="' +
               esc(uid) +
-              "')\">Aprobar</button> " +
-              '<button class="btn btn-outline btn-sm" onclick="Cloud.rejectRequest(\'' +
+              "\">Aprobar</button> " +
+              '<button class="btn btn-outline btn-sm" data-act="rejectRequest" data-uid="' +
               esc(uid) +
-              "')\">✕</button></span></div>",
+              "\">✕</button></span></div>",
           )
           .join("");
         h +=
@@ -2279,35 +2371,10 @@ const Cloud = (() => {
               onclick="Cloud.addStaff()">Agregar</button>`;
       }
       h += "</div>";
-      adv +=
-        `<details style="margin-top:.8rem"><summary
-            class="sync-note"
-            style="cursor:pointer">Reglas de Firebase recomendadas (` +
-        (acc ? "con cuentas" : "actuales") +
-        ')</summary><p class="sync-note">' +
-        (acc
-          ? "Pégalas en Firebase → Realtime Database → Reglas → Publicar. Hazlo apenas crees la cuenta de administrador."
-          : "Mientras no uses cuentas, estas reglas exigen al menos sesión anónima.") +
-        `</p>
-          <textarea
-            id="rulesTxt"
-            class="form-input"
-            readonly
-            rows="8"
-            style="font-family:monospace;font-size:12px">` +
-        esc(rulesText(acc ? "B" : "A")) +
-        `</textarea><button
-            class="btn btn-outline btn-sm"
-            style="margin-top:.4rem"
-            onclick="Cloud.copyRules()">Copiar reglas</button></details>`;
     }
     h +=
       `<div class="sync-sep">
         </div>
-        <details><summary class="sync-note" style="cursor:pointer"><i class="ic ic-settings"></i> Opciones avanzadas</summary>` +
-      (adv ||
-        '<p class="sync-note">Solo el administrador puede ver estas opciones.</p>') +
-      `</details>
         <button
           class="btn btn-outline"
           style="width:100%;margin-top:.6rem"
@@ -2324,7 +2391,28 @@ const Cloud = (() => {
       APP_VERSION +
       "</p>";
     el.innerHTML = h;
+    /* Los uid viajan en data-* y los atiende un solo manejador: nunca se ejecutan como código */
+    el.onclick = (ev) => {
+      const b = ev.target.closest("[data-act]");
+      if (b) ACTS[b.dataset.act](b.dataset.uid);
+    };
   }
+  const ACTS = {
+    setStaffName,
+    resetStaff,
+    removeStaff,
+    approveRequest,
+    rejectRequest,
+    async clearAlerts() {
+      const up = {};
+      Object.keys(alerts).forEach((k) => (up["errors/" + k] = null));
+      try {
+        await ref.update(up);
+      } catch (err) {
+        Toast.error(authMsg(err));
+      }
+    },
+  };
   function openModal() {
     if (!(app && app.currentRole === "admin")) {
       const pi = pendingInfo();
@@ -2350,44 +2438,10 @@ const Cloud = (() => {
       if (modalOpen()) renderModal();
     });
   }
-  function saveCode() {
-    if (!(app && app.currentRole === "admin")) {
-      Toast.error("Solo el administrador puede cambiar el código");
-      return;
-    }
-    const c = (document.getElementById("syncCode").value || "").trim();
-    if (!/^[A-Za-z0-9_-]{3,40}$/.test(c)) {
-      Toast.error("Usa 3 a 40 letras, números, - o _");
-      return;
-    }
-    if (c === storeId) {
-      Toast.info("Ese ya es el código actual");
-      return;
-    }
-    app.hideModal("syncModal");
-    app.state.passwordCallback = () => {
-      const warn =
-        "Cambiar el código abre un espacio de datos NUEVO y vacío en este dispositivo; las ventas actuales no se mueven. ¿Continuar?";
-      if (!confirm(warn)) return;
-      app.persistLocal();
-      LSset("pos_store_code", c);
-      Toast.success("Código guardado. Recargando…");
-      app.allowUnload();
-      setTimeout(() => location.reload(), 600);
-    };
-    document.getElementById("adminPassword").value = "";
-    document.getElementById("passwordError").style.display = "none";
-    document.getElementById("passwordModalDesc").textContent =
-      "Contraseña de administrador";
-    app.showModal("passwordModal");
-  }
   function retry() {
-    if (!ref || readDenied.size) {
-      if (app) {
-        app.persistLocal();
-        app.allowUnload();
-      }
-      location.reload();
+    if (!ref || readDenied.size || otherCode) {
+      app.persistLocal();
+      app.reloadPage();
       return;
     }
     paused = false;
@@ -2431,7 +2485,6 @@ const Cloud = (() => {
     pushArchive,
     markPrinted,
     openModal,
-    saveCode,
     retry,
     renderModal,
     signInFromForm,
@@ -2439,12 +2492,12 @@ const Cloud = (() => {
     resendReset,
     closeResetSent,
     signOut,
+    pendingToLeave,
     onLogout,
     continueSession,
     switchAccount,
     knownEmails,
     forgetEmail,
-    checkPassword,
     createAdmin,
     addStaff,
     removeStaff,
@@ -2453,8 +2506,6 @@ const Cloud = (() => {
     rejectRequest,
     resetMine,
     resetStaff,
-    copyRules,
-    rulesText,
     reserveInvoice,
     deviceTag,
     keepSession: keepFlag,
@@ -2462,7 +2513,6 @@ const Cloud = (() => {
     offset: () => offset,
     accountsFlag,
     available: () => !!auth,
-    rulesSpec: () => ({ emp: EMP_NODES.slice(), adm: ADM_NODES.slice() }),
     info: () => ({
       status,
       ready,

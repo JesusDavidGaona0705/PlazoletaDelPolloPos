@@ -1,0 +1,227 @@
+{
+  "rules": {
+    "pos": {
+      "principal": {
+        "accounts": {
+          ".read": "auth != null",
+          ".write": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || (!root.child('pos/principal').child('staff').exists() && newData.parent().child('staff').child(auth.uid).child('r').val() === 'admin'))",
+          ".validate": "newData.val() === true"
+        },
+        "staff": {
+          ".read": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || (auth.uid === $uid && !root.child('pos/principal').child('staff').exists() && newData.child('r').val() === 'admin' && auth.token.email != null && newData.child('e').val() === auth.token.email))",
+            ".validate": "newData.hasChildren(['r'])",
+            "r": {
+              ".validate": "newData.val() === 'admin' || newData.val() === 'employee'"
+            },
+            "e": {
+              ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 254"
+            },
+            "n": {
+              ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 40"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "requests": {
+          ".read": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+          "$uid": {
+            ".write": "auth != null && ((auth.uid === $uid && newData.exists()) || (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' && !newData.exists()))",
+            ".validate": "newData.hasChildren(['e', 't'])",
+            "e": {
+              ".validate": "newData.isString() && newData.val().length <= 254 && newData.val() === auth.token.email"
+            },
+            "t": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "sales": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "$id": {
+            ".write": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee' && !data.exists()))",
+            ".validate": "newData.isString() && newData.val().length <= 50000 && (newData.val().replace('.', '_').contains('\"id\":\"' + $id + '\"') || newData.val().contains('\"id\":' + $id + ',') || newData.val().contains('\"id\":' + $id + '}'))"
+          }
+        },
+        "pendingSales": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "$id": {
+            ".write": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee' && (!data.exists() || (!newData.exists() && newData.parent().parent().child('sales').child($id).exists()))))",
+            ".validate": "newData.isString() && newData.val().length <= 50000 && (newData.val().replace('.', '_').contains('\"id\":\"' + $id + '\"') || newData.val().contains('\"id\":' + $id + ',') || newData.val().contains('\"id\":' + $id + '}'))"
+          }
+        },
+        "abonos": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "$id": {
+            ".write": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+            ".validate": "newData.isString() && newData.val().length <= 50000 && (newData.val().replace('.', '_').contains('\"id\":\"' + $id + '\"') || newData.val().contains('\"id\":' + $id + ',') || newData.val().contains('\"id\":' + $id + '}'))"
+          }
+        },
+        "clients": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "$id": {
+            ".write": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee' && !data.exists()))",
+            ".validate": "newData.isString() && newData.val().length <= 10000 && (newData.val().replace('.', '_').contains('\"id\":\"' + $id + '\"') || newData.val().contains('\"id\":' + $id + ',') || newData.val().contains('\"id\":' + $id + '}'))"
+          }
+        },
+        "activityLog": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "$id": {
+            ".write": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee' && (!data.exists() || (!newData.exists() && $id < 'L' + (now - 7200000)))))",
+            ".validate": "newData.isString() && newData.val().length <= 10000 && (newData.val().replace('.', '_').contains('\"id\":\"' + $id + '\"') || newData.val().contains('\"id\":' + $id + ',') || newData.val().contains('\"id\":' + $id + '}'))"
+          }
+        },
+        "openOrders": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "$id": {
+            ".write": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+            ".validate": "newData.isString() && newData.val().length <= 10000 && (newData.val().replace('.', '_').contains('\"id\":\"' + $id + '\"') || newData.val().contains('\"id\":' + $id + ',') || newData.val().contains('\"id\":' + $id + '}'))"
+          }
+        },
+        "orderItems": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "$id": {
+            ".write": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+            ".validate": "newData.isString() && newData.val().length <= 10000 && (newData.val().replace('.', '_').contains('\"id\":\"' + $id + '\"') || newData.val().contains('\"id\":' + $id + ',') || newData.val().contains('\"id\":' + $id + '}'))"
+          }
+        },
+        "stock": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "$id": {
+            ".write": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee' && (newData.exists() || !data.exists() || !newData.parent().parent().child('products').child($id).exists())))",
+            ".validate": "newData.isNumber() && newData.val() >= -1000000000 && newData.val() <= 1000000000"
+          }
+        },
+        "cnt": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "$id": {
+            ".write": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee' && newData.exists()))",
+            ".validate": "newData.isNumber() && newData.val() >= -1000000000 && newData.val() <= 1000000000 && $id.matches(/^(raw|cooked|fried|sold|soldCooked|soldFried|inv)$/) && ($id !== 'inv' || !data.exists() || newData.val() >= data.val() || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin')"
+          }
+        },
+        "presence": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "$id": {
+            ".write": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+            ".validate": "$id.length <= 40 && newData.hasChildren(['k', 't'])",
+            "k": {
+              ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 20"
+            },
+            "t": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "errors": {
+          ".read": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+          "$id": {
+            ".write": "auth != null && ((root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' && !newData.exists()) || ((root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee') && !data.exists() && $id.beginsWith(auth.uid + '_') && $id.length <= auth.uid.length + 3 && $id.matches(/_1?[0-9]$/)))",
+            ".validate": "newData.hasChildren(['m', 't', 'v', 'r'])",
+            "m": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 300"
+            },
+            "t": {
+              ".validate": "newData.val() === now"
+            },
+            "v": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+            },
+            "r": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "products": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "$id": {
+            ".write": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+            ".validate": "newData.isString() && newData.val().length <= 1500000 && (newData.val().replace('.', '_').contains('\"id\":\"' + $id + '\"') || newData.val().contains('\"id\":' + $id + ',') || newData.val().contains('\"id\":' + $id + '}'))"
+          }
+        },
+        "expenses": {
+          ".read": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+          "$id": {
+            ".write": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+            ".validate": "newData.isString() && newData.val().length <= 50000 && (newData.val().replace('.', '_').contains('\"id\":\"' + $id + '\"') || newData.val().contains('\"id\":' + $id + ',') || newData.val().contains('\"id\":' + $id + '}'))"
+          }
+        },
+        "arqueos": {
+          ".read": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+          "$id": {
+            ".write": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+            ".validate": "newData.isString() && newData.val().length <= 50000 && (newData.val().replace('.', '_').contains('\"id\":\"' + $id + '\"') || newData.val().contains('\"id\":' + $id + ',') || newData.val().contains('\"id\":' + $id + '}'))"
+          }
+        },
+        "usageHistory": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "$id": {
+            ".write": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+            ".validate": "newData.isString() && newData.val().length <= 50000 && (newData.val().replace('.', '_').contains('\"id\":\"' + $id + '\"') || newData.val().contains('\"id\":' + $id + ',') || newData.val().contains('\"id\":' + $id + '}'))"
+          }
+        },
+        "mermas": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "$id": {
+            ".write": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+            ".validate": "newData.isString() && newData.val().length <= 50000 && (newData.val().replace('.', '_').contains('\"id\":\"' + $id + '\"') || newData.val().contains('\"id\":' + $id + ',') || newData.val().contains('\"id\":' + $id + '}'))"
+          }
+        },
+        "stockHistory": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "$id": {
+            ".write": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+            ".validate": "newData.isString() && newData.val().length <= 50000 && (newData.val().replace('.', '_').contains('\"id\":\"' + $id + '\"') || newData.val().contains('\"id\":' + $id + ',') || newData.val().contains('\"id\":' + $id + '}'))"
+          }
+        },
+        "categories": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "$id": {
+            ".write": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+            ".validate": "newData.isString() && newData.val().length <= 50000 && (newData.val().replace('.', '_').contains('\"id\":\"' + $id + '\"') || newData.val().contains('\"id\":' + $id + ',') || newData.val().contains('\"id\":' + $id + '}'))"
+          }
+        },
+        "settings": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "$id": {
+            ".write": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+            ".validate": "newData.isString() && newData.val().length <= 500000 && (newData.val().replace('.', '_').contains('\"id\":\"' + $id + '\"') || newData.val().contains('\"id\":' + $id + ',') || newData.val().contains('\"id\":' + $id + '}'))"
+          }
+        },
+        "cfg": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "$id": {
+            ".write": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+            ".validate": "newData.isNumber() && newData.val() >= -1000000000 && newData.val() <= 1000000000 && $id.matches(/^(dailyGoal|cashFund)$/)"
+          }
+        },
+        "meta": {
+          ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
+          "initAt": {
+            ".write": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+            ".validate": "newData.isNumber()"
+          }
+        },
+        "archives": {
+          ".read": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+          "$id": {
+            ".write": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+            ".validate": "newData.isString() && $id.length <= 40"
+          }
+        }
+      }
+    }
+  }
+}

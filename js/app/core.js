@@ -4,8 +4,9 @@
 const LIST_PAGE = 50; /* registros que se dibujan de una vez en las listas largas */
 
 class POSApp {
-  constructor() {
-    this.state = {
+  /* Estado de un equipo sin datos: al empezar y al cerrar sesión */
+  emptyState() {
+    return {
       cart: [],
       chickens: { raw: 0, cooked: 0, fried: 0 },
       cashFund: 0,
@@ -26,7 +27,6 @@ class POSApp {
       selectedExpenseCategory: null,
       selectedUsageType: null,
       selectedMermaType: null,
-      passwordCallback: null,
       selectedSellCategory: "all",
       selectedManageCategory: "all",
       tempVariants: [],
@@ -47,6 +47,10 @@ class POSApp {
       mixtoEfectivo: 0,
       mixtoTransferencia: 0,
     };
+  }
+
+  constructor() {
+    this.state = this.emptyState();
     this.currentRole = null;
     this.ventasDesgloseOpen = false;
     this.currentSaleDetail = null;
@@ -97,7 +101,6 @@ class POSApp {
         selectedUsageType: null,
         selectedMermaType: null,
         selectedUsageSource: "cooked",
-        passwordCallback: null,
         selectedSellCategory: "all",
         selectedManageCategory: "all",
         tempVariants: [],
@@ -445,11 +448,6 @@ class POSApp {
         if (e.target === o) this.dismissModal(o.id);
       }),
     );
-    document
-      .getElementById("adminPassword")
-      .addEventListener("keypress", (e) => {
-        if (e.key === "Enter") this.verifyPassword();
-      });
     document
       .getElementById("resetPassword")
       .addEventListener("keypress", (e) => {

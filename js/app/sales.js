@@ -704,7 +704,7 @@ Object.assign(POSApp.prototype, {
                 style="flex:1;min-width:0">
               <div class="sale-id">${Utils.sanitizeInput(this.saleName(s))}</div><div class="sale-tags">${this.payTag(s)}${this.deliveryTag(s)}</div><div class="sale-details">${Utils.formatDate(s.timestamp)} • ${Utils.formatNumber(s.items.length)} items</div><div style="font-size:.65rem;color:var(--tx2);margin-top:.15rem">${s.items
                 .slice(0, 2)
-                .map((i) => `${Utils.sanitizeInput(i.name)}×${i.quantity}`)
+                .map((i) => `${Utils.sanitizeInput(i.name)}×${Utils.formatNumber(i.quantity)}`)
                 .join(", ")}</div>
                 </div>
                 <div

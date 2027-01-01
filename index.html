@@ -140,6 +140,9 @@
           Entrar con una cuenta
         </button>
         <div class="login-password-section" id="loginPasswordSection" style="display: none">
+          <p class="sync-note" id="loginPasswordNote" style="display: none">
+            Este equipo aún no tiene contraseña de administrador. Créala y guárdala bien: solo sirve en este equipo.
+          </p>
           <div class="form-group" style="margin-bottom: 0.5rem">
             <input
               type="password"
@@ -909,33 +912,6 @@
         <div class="who"><span id="navWho">Empleado</span><small>La Plazoleta del Pollo</small></div>
       </div>
     </nav>
-
-    <div class="modal-overlay" id="passwordModal" role="dialog" aria-modal="true">
-      <div class="modal">
-        <div class="modal-header">
-          <h3 class="modal-title"><i class="ic ic-lock"></i> Contraseña</h3>
-          <button class="modal-close" aria-label="Cerrar" onclick="app.hideModal('passwordModal')">
-            &times;
-          </button>
-        </div>
-        <p style="margin-bottom: 0.6rem; color: var(--tx2); font-size: 0.8rem" id="passwordModalDesc">
-          PIN admin
-        </p>
-        <div class="form-group">
-          <input type="password" class="form-input" id="adminPassword" placeholder="Contraseña" />
-        </div>
-        <div
-          id="passwordError"
-          style="color: var(--danger); margin-bottom: 0.6rem; display: none; font-size: 0.8rem"
-        >
-          <i class="ic ic-circle-x"></i> Incorrecta
-        </div>
-        <div class="modal-footer">
-          <button class="btn btn-outline" onclick="app.hideModal('passwordModal')">Cancelar</button>
-          <button class="btn btn-primary" onclick="app.verifyPassword()"><i class="ic ic-lock-open"></i> Verificar</button>
-        </div>
-      </div>
-    </div>
 
     <div class="modal-overlay" id="cashFundModal" role="dialog" aria-modal="true">
       <div class="modal">

@@ -418,8 +418,8 @@ Object.assign(POSApp.prototype, {
     if (!box) return;
     const cur = this.state.selectedManageCategory || "all";
     const tab = (id, label) =>
-      `<button class="category-tab ${cur === id ? "active" : ""}"
-        onclick="app.selectManageCategory('${id}')">${label}</button>`;
+      `<button class="category-tab ${cur === id ? "active" : ""}" data-cat="${Utils.sanitizeInput(id)}"
+        onclick="app.selectManageCategory(this.dataset.cat)">${label}</button>`;
     box.innerHTML =
       tab("all", "Todos") +
       this.getCategories()
@@ -512,10 +512,10 @@ Object.assign(POSApp.prototype, {
             <div class="category-row-name">${Utils.sanitizeInput(c.name)}</div>
             <div class="category-row-meta">${count} productos • ${kindText[this.categoryKind(c.id)]}</div>
           </div>
-          <button class="icon-btn" title="Editar" onclick="app.editCategory('${c.id}')">
+          <button class="icon-btn" title="Editar" data-cat="${Utils.sanitizeInput(c.id)}" onclick="app.editCategory(this.dataset.cat)">
             <i class="ic ic-pencil"></i>
           </button>
-          <button class="icon-btn danger" title="Eliminar" onclick="app.deleteCategory('${c.id}')">
+          <button class="icon-btn danger" title="Eliminar" data-cat="${Utils.sanitizeInput(c.id)}" onclick="app.deleteCategory(this.dataset.cat)">
             <i class="ic ic-trash-2"></i>
           </button>
         </div>`;

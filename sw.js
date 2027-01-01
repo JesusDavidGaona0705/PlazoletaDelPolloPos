@@ -4,7 +4,7 @@
    - La versión nueva se instala por detrás y espera; js/pwa.js decide cuándo activarla.
    - Hay que subir VERSION en cada publicación: si no, los equipos siguen con la copia anterior.
    - No toca las conexiones a Firebase ni las mediciones de Vercel. */
-const VERSION='pollo-pos-2.13.0';
+const VERSION='pollo-pos-2.14.0';
 const PRECACHE = [
   './',
   'index.html',

@@ -1,0 +1,16 @@
+# No se publica: notas, reglas, accesos directos y borradores. La app no los usa.
+LEEME.txt
+README.md
+CLAUDE.md
+DESIGN.md
+PRODUCT.md
+firebase-reglas-*.json
+*.ps1
+sounds/venta.mpeg
+_frame.html
+_shot.html
+_preview
+graphify-out
+.graphifyignore
+.impeccable
+.claude

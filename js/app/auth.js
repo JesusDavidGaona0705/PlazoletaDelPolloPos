@@ -8,26 +8,51 @@ Object.assign(POSApp.prototype, {
       this.finishLogin();
     } else {
       document.getElementById("loginPasswordSection").style.display = "block";
-      document.getElementById("loginPassword").value = "";
-      document.getElementById("loginPasswordError").style.display = "none";
-      document.getElementById("loginPassword").focus();
+      this.askAdminPassword("");
     }
   },
 
+  /* Deja el campo listo para escribir. Sin contraseña en este equipo se crea una, escrita dos veces. */
+  askAdminPassword(err) {
+    const el = document.getElementById("loginPassword"),
+      er = document.getElementById("loginPasswordError"),
+      fresh = !hasAdminPassword();
+    el.value = "";
+    el.placeholder = !fresh
+      ? "Contraseña de admin"
+      : this._newPass
+        ? "Escríbela otra vez"
+        : "Crea una contraseña (mínimo 8)";
+    document.getElementById("loginPasswordNote").style.display = fresh ? "block" : "none";
+    er.textContent = err;
+    er.style.display = err ? "block" : "none";
+    if (err) Toast.error(err);
+    el.focus();
+  },
+
   confirmLogin() {
-    const p = document.getElementById("loginPassword").value;
-    if (checkAdminPassword(p)) {
-      this.currentRole = "admin";
-      this.finishLogin();
+    const p = document.getElementById("loginPassword").value,
+      first = this._newPass;
+    if (hasAdminPassword()) {
+      if (!checkAdminPassword(p)) return this.askAdminPassword("Contraseña incorrecta");
     } else {
-      document.getElementById("loginPasswordError").style.display = "block";
-      Toast.error("Contraseña incorrecta");
+      this._newPass = "";
+      if (p.length < 8) return this.askAdminPassword("Usa 8 o más caracteres");
+      if (!first) {
+        this._newPass = p;
+        return this.askAdminPassword("");
+      }
+      if (p !== first) return this.askAdminPassword("No coinciden. Escribe la contraseña de nuevo");
+      if (!setAdminPassword(p)) return;
     }
+    this.currentRole = "admin";
+    this.finishLogin();
   },
 
   cancelLogin() {
     document.getElementById("loginPasswordSection").style.display = "none";
     this.pendingRole = null;
+    this._newPass = "";
   },
 
   setAccountsMode(on) {
@@ -164,8 +189,22 @@ Object.assign(POSApp.prototype, {
     );
   },
 
-  logout() {
+  async logout() {
     if (!confirm("¿Cerrar sesión?")) return;
+    const n = await Cloud.pendingToLeave();
+    if (!n) return this.endSession();
+    this.ask(
+      {
+        title: n === 1 ? "Hay 1 cambio sin subir" : `Hay ${n} cambios sin subir`,
+        text: "Conéctate a internet antes de cerrar sesión. Si cierras ahora, quedan guardados en este equipo: vuelve a entrar con esta misma cuenta para que se suban.",
+        ok: "Cerrar de todos modos",
+        cancel: "Seguir aquí",
+      },
+      () => this.endSession(),
+    );
+  },
+
+  endSession() {
     this.currentRole = null;
     Cloud.onLogout();
     delete document.body.dataset.section;
@@ -322,21 +361,6 @@ Object.assign(POSApp.prototype, {
     );
   },
 
-  async verifyPassword() {
-    const p = document.getElementById("adminPassword").value;
-    if (await Cloud.checkPassword(p)) {
-      this.hideModal("passwordModal");
-      document.getElementById("passwordError").style.display = "none";
-      if (this.state.passwordCallback) {
-        this.state.passwordCallback();
-        this.state.passwordCallback = null;
-      }
-    } else {
-      document.getElementById("passwordError").style.display = "block";
-      Toast.error("Incorrecta");
-    }
-  },
-
   /* ---------- salir de la app: aviso al cerrar y botón «atrás» del celular ---------- */
   isStandalone() {
     try {
@@ -360,10 +384,15 @@ Object.assign(POSApp.prototype, {
     );
   },
 
-  /* Las recargas que hace la propia app (cambiar código, reintentar) no deben mostrar el aviso */
+  /* Las recargas que hace la propia app (cerrar sesión, reintentar) no deben mostrar el aviso */
   allowUnload() {
     this._allowUnload = true;
     setTimeout(() => (this._allowUnload = false), 5000);
+  },
+
+  reloadPage() {
+    this.allowUnload();
+    location.reload();
   },
 
   armBackGuard() {

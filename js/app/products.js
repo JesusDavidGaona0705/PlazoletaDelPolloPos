@@ -203,7 +203,7 @@ Object.assign(POSApp.prototype, {
     c.innerHTML = this.state.tempVariants
       .map(
         (v) =>
-          `<div class="variant-item"><span class="variant-ic">${Utils.iconHTML(v.emoji || "ic:utensils")}</span><div class="variant-item-info">${Utils.sanitizeInput(v.name)}</div><div class="variant-item-price">+${Utils.formatCurrency(v.price)}</div><button class="icon-btn danger" onclick="app.removeVariantFromForm('${v.id}')"><i class="ic ic-x"></i></button></div>`,
+          `<div class="variant-item"><span class="variant-ic">${Utils.iconHTML(v.emoji || "ic:utensils")}</span><div class="variant-item-info">${Utils.sanitizeInput(v.name)}</div><div class="variant-item-price">+${Utils.formatCurrency(v.price)}</div><button class="icon-btn danger" data-vid="${Utils.sanitizeInput(v.id)}" onclick="app.removeVariantFromForm(this.dataset.vid)"><i class="ic ic-x"></i></button></div>`,
       )
       .join("");
   },
@@ -664,8 +664,9 @@ Object.assign(POSApp.prototype, {
     }
     c.innerHTML = prods
       .map((p) => {
-        const picture = p.image
-          ? `<img src="${p.image}" alt="" loading="lazy" decoding="async">`
+        const src = Utils.imgSrc(p.image);
+        const picture = src
+          ? `<img src="${src}" alt="" loading="lazy" decoding="async">`
           : `<div class="product-manage-emoji">${Utils.iconHTML(this.emojiOf(p))}</div>`;
         const info = this.getChickenInfo(p);
         const portion = info
@@ -737,7 +738,7 @@ Object.assign(POSApp.prototype, {
               const name = Utils.sanitizeInput(p.name);
               return `<div class="inventory-item" data-pid="${Utils.sanitizeInput(p.id)}">
               <div class="inv-top">
-                ${p.image ? `<img class="inv-pic" src="${p.image}" alt="" loading="lazy" decoding="async">` : `<span class="inv-pic">${Utils.iconHTML(this.emojiOf(p))}</span>`}
+                ${Utils.imgSrc(p.image) ? `<img class="inv-pic" src="${p.image}" alt="" loading="lazy" decoding="async">` : `<span class="inv-pic">${Utils.iconHTML(this.emojiOf(p))}</span>`}
                 <div class="inv-info"><h4 title="${name}">${name}</h4><p class="num">${Utils.formatCurrency(p.price)}</p></div>
                 <button type="button" class="icon-btn" data-act="edit" title="Editar" aria-label="Editar ${name}"><i class="ic ic-pencil"></i></button>
                 <button type="button" class="icon-btn danger" data-act="del" title="Eliminar" aria-label="Eliminar ${name}"><i class="ic ic-trash-2"></i></button>

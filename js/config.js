@@ -1,15 +1,9 @@
 /* Configuración general: moneda, Firebase y versión. Edita aquí tus datos de Firebase. */
 
-const DEFAULT_CONFIG = {
-  adminHash: "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
+const CONFIG = {
   currency: "COP",
   locale: "es-CO",
-};
-
-const CONFIG = {
-  ...DEFAULT_CONFIG,
   ...(Storage_get("pos_config") || {}),
-  adminHash: DEFAULT_CONFIG.adminHash,
 };
 
 /* ===== SINCRONIZACIÓN EN LA NUBE (Firebase Realtime Database) =====
@@ -27,8 +21,8 @@ const FIREBASE_CONFIG = {
   measurementId: "G-BBC04D246S",
 };
 
-const FIREBASE_SDK_URL = "https://www.gstatic.com/firebasejs/10.14.1/";
+const FIREBASE_SDK_URL = "https://www.gstatic.com/firebasejs/13.5.1/";
 
 const FIREBASE_SDK_LOCAL = "vendor/firebase/";
 
-const APP_VERSION = "2.13.0";
+const APP_VERSION = "2.14.0";
