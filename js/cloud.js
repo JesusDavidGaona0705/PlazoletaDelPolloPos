@@ -134,6 +134,8 @@ const Cloud = (() => {
     shT = null,
     notifiedOffline = false,
     errShown = false;
+  let dirty = true, /* hubo cambios aquí desde la última revisión que no encontró nada por subir */
+    lastCheck = 0;
   const inflight = new Set();
   /* Registros que la nube rechazó (sin permiso): ruta → { h: huella de lo enviado, t: cuándo }.
      Se conservan en este equipo y se reintentan; no bloquean el resto del nodo. */
@@ -227,13 +229,36 @@ const Cloud = (() => {
     statusMsg = msg || "";
     refreshIndicator();
     if (modalOpen()) renderModal();
+    endWait();
+  }
+  /* ¿Equipo sin datos que espera los primeros de la nube? (la app muestra esqueletos). Deja de ser
+     cierto al llegar datos, al confirmarse que no hay, sin conexión, con error o a los 20 s. */
+  const WAIT_MS = 20000;
+  let waitFrom = 0,
+    waitOn = false;
+  function waitingFirst() {
+    if (ready || paused || status !== "connecting" || !app || Object.keys(shadow).length) return false;
+    const S = app.state;
+    if (["sales", "pendingSales", "clients", "expenses"].some((c) => (S[c] || []).length)) return false;
+    if (!waitFrom) {
+      waitFrom = Date.now();
+      setTimeout(endWait, WAIT_MS + 50);
+    }
+    const wait = Date.now() - waitFrom < WAIT_MS;
+    if (wait) waitOn = true;
+    return wait;
+  }
+  function endWait() {
+    if (!waitOn || waitingFirst()) return;
+    waitOn = false;
+    if (app.currentRole) app.render();
   }
   /* Cambios de este equipo que aún no están en la nube: lo que falta por enviar, lo que se está
      enviando (sin confirmar) y lo que la nube rechazó. */
-  function pendingInfo() {
-    let pending = 0;
+  function pendingInfo(known) {
+    let pending = known || 0;
     try {
-      if (app && app.state && ready && !paused) {
+      if (known === undefined && app && app.state && ready && !paused) {
         pending = Object.keys(buildPush(true).up).length;
       }
     } catch (e) {}
@@ -253,12 +278,13 @@ const Cloud = (() => {
       );
     return parts.join(" · ");
   }
-  /* Punto del botón ☁️: conectado pero con cambios sin subir no se muestra en verde */
-  function refreshIndicator() {
+  /* Punto del botón ☁️: conectado pero con cambios sin subir no se muestra en verde.
+     `known`: cuántos cambios faltan, si quien llama lo acaba de calcular. */
+  function refreshIndicator(known) {
     let cls = status,
       title = "Sincronización: " + LABEL[status];
     if (status === "online" || status === "offline") {
-      const pi = pendingInfo();
+      const pi = pendingInfo(known);
       if (pi.rejected) cls = "error";
       else if (pi.pending && status === "online") cls = "connecting";
       const t = pendingText(pi);
@@ -447,6 +473,7 @@ const Cloud = (() => {
     return { up, undo };
   }
   function revert(undo) {
+    dirty = true; /* no llegó a la nube: la próxima revisión lo vuelve a enviar */
     undo
       .slice()
       .reverse()
@@ -665,8 +692,10 @@ const Cloud = (() => {
   function push() {
     if (!ready || paused || !ref) return;
     const { up, undo } = buildPush();
+    lastCheck = Date.now();
     if (!Object.keys(up).length) {
-      refreshIndicator();
+      dirty = false;
+      refreshIndicator(0);
       return;
     }
     inflight.add(undo);
@@ -738,9 +767,17 @@ const Cloud = (() => {
   }
   const deviceTag = () => deviceId.slice(-2).toUpperCase();
   function schedulePush() {
+    dirty = true;
     if (!ready) return;
     clearTimeout(pushT);
     pushT = setTimeout(push, 120);
+  }
+
+  /* Revisión cada 30 s: reintenta lo que no se pudo enviar y sube la actividad. Comparar todo es lento,
+     así que se salta si no hubo cambios aquí ni queda nada por enviar. Cada 5 min se revisa igual,
+     por si algo cambió sin avisar con saveState(). */
+  function tick() {
+    if (dirty || rejected.size || inflight.size || Date.now() - lastCheck > 290000) schedulePush();
   }
 
   /* ---------- RECIBIR cambios remotos ---------- */
@@ -1394,6 +1431,7 @@ const Cloud = (() => {
   function gate() {
     if (!app) return;
     const acc = accountsMode();
+    dirty = true; /* pudo cambiar lo que esta cuenta puede subir */
     app.setAccountsMode(acc);
     if (!acc) {
       denied.clear();
@@ -2385,6 +2423,11 @@ const Cloud = (() => {
   return {
     start,
     schedulePush,
+    tick,
+    touch: () => {
+      dirty = true;
+    },
+    waitingFirst,
     pushArchive,
     markPrinted,
     openModal,

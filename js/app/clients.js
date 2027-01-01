@@ -162,10 +162,6 @@ Object.assign(POSApp.prototype, {
     this.showModal("clientDetailModal");
   },
 
-  filterClients() {
-    this.renderClients();
-  },
-
   renderClients() {
     const search = (
       document.getElementById("clientSearch")?.value || ""
@@ -182,11 +178,19 @@ Object.assign(POSApp.prototype, {
         '<div class="empty-state"><i class="ic ic-users"></i><p>Sin clientes</p></div>';
       return;
     }
-    c.innerHTML = clients
+    /* Un solo recorrido de las ventas: compras y total de cada cliente */
+    const bought = new Map();
+    this.state.sales.forEach((s) => {
+      const b = bought.get(s.clientId);
+      if (b) {
+        b.n++;
+        b.total += s.total;
+      } else bought.set(s.clientId, { n: 1, total: 0 + s.total });
+    });
+    c.innerHTML = this.listPage("clients", search, clients)
       .map((cl) => {
-        const purchases = this.state.sales.filter((s) => s.clientId === cl.id);
-        const totalSpent = purchases.reduce((t, s) => t + s.total, 0);
-        return `<div class="sale-item" style="cursor:pointer" onclick="app.showClientDetail('${cl.id}')"><div class="sale-info"><div class="sale-id">${Utils.sanitizeInput(cl.name)}</div><div class="sale-details">${Utils.sanitizeInput(cl.phone || "Sin tel")} • ${Utils.formatNumber(purchases.length)} compras • ${Utils.formatCurrency(totalSpent)}</div>
+        const { n, total } = bought.get(cl.id) || { n: 0, total: 0 };
+        return `<div class="sale-item" style="cursor:pointer" onclick="app.showClientDetail('${cl.id}')"><div class="sale-info"><div class="sale-id">${Utils.sanitizeInput(cl.name)}</div><div class="sale-details">${Utils.sanitizeInput(cl.phone || "Sin tel")} • ${Utils.formatNumber(n)} compras • ${Utils.formatCurrency(total)}</div>
           </div>
           <div style="display:flex;gap:.2rem">
           ${
@@ -195,16 +199,18 @@ Object.assign(POSApp.prototype, {
               : ""
           }</div></div>`;
       })
-      .join("");
-    const os = document.getElementById("orderClient");
-    if (os)
-      os.innerHTML =
-        '<option value="">General</option>' +
-        this.state.clients
-          .map(
-            (cl) =>
-              `<option value="${cl.id}">${Utils.sanitizeInput(cl.name)}</option>`,
-          )
-          .join("");
+      .join("") + this.moreButton("clients", clients.length);
+  },
+
+  /* Lista de clientes del pedido (Vender) */
+  renderOrderClients() {
+    document.getElementById("orderClient").innerHTML =
+      '<option value="">General</option>' +
+      (this.state.clients || [])
+        .map(
+          (cl) =>
+            `<option value="${cl.id}">${Utils.sanitizeInput(cl.name)}</option>`,
+        )
+        .join("");
   },
 });

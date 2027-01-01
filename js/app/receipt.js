@@ -1,6 +1,9 @@
 /* Factura: diseño (térmica 80 mm en blanco y negro / digital a color),
    impresión, aviso «¿imprimir?» después de cobrar y ajustes del local. */
 
+const QR_LIB = "vendor/qr/qrcode.js";
+const IMAGE_LIB = "vendor/html-to-image/html-to-image.js";
+
 const RECEIPT_DEFAULTS = {
   id: "receipt",
   name: "La Plazoleta del Pollo",
@@ -57,6 +60,21 @@ Object.assign(POSApp.prototype, {
     /* Nombre de la persona; si aún no tiene, su rol. Nunca el correo. */
     if (this.accountName) return this.accountName;
     return this.currentRole === "admin" ? "Administrador" : "Empleado";
+  },
+
+  /* ---------- librerías de la factura (QR e imagen) ----------
+     Son grandes y solo se usan aquí: se descargan al abrir el cobro o la factura. */
+  preloadReceiptLibs() {
+    if (this.getReceiptCfg().mode === "never") return;
+    [QR_LIB, IMAGE_LIB].forEach((u) => Utils.loadOnce(u).catch(() => {}));
+  },
+
+  /* Sigue con `fn` cuando el QR esté listo. Si no se pudo cargar, avisa y la factura sale sin él. */
+  withQR(fn) {
+    if (!this.getReceiptCfg().qr || typeof qrcode === "function") return fn();
+    Utils.loadOnce(QR_LIB)
+      .catch(() => Toast.warning("No se pudo cargar el código QR: la factura sale sin él"))
+      .then(fn);
   },
 
   /* ---------- diseño de la factura ---------- */
@@ -221,7 +239,7 @@ Object.assign(POSApp.prototype, {
 
   /* Imagen PNG de la factura (para WhatsApp). Se arma en la propia página, fuera de la pantalla. */
   async receiptImageBlob(s) {
-    if (typeof htmlToImage === "undefined") throw new Error("sin librería de imagen");
+    await Promise.all([Utils.loadOnce(IMAGE_LIB), new Promise((r) => this.withQR(r))]);
     const { css, body } = this.receiptParts(s, "image");
     const host = document.createElement("div");
     host.setAttribute("aria-hidden", "true");
@@ -256,7 +274,10 @@ Object.assign(POSApp.prototype, {
       s.id + ":" + (s.total || 0) + ":" + (s.status || "") + ":" + JSON.stringify(s.delivery || "");
     if (this._rcImg && this._rcImg.key === key) return this._rcImg.promise;
     const promise = this.receiptImageBlob(s);
-    promise.catch(() => {});
+    /* Si falló no se guarda: al volver a tocar se intenta de nuevo */
+    promise.catch(() => {
+      if (this._rcImg && this._rcImg.promise === promise) this._rcImg = null;
+    });
     this._rcImg = { key, promise };
     return promise;
   },
@@ -305,7 +326,7 @@ Object.assign(POSApp.prototype, {
 
   printReceipt(s) {
     if (!s) return;
-    this.printHtml(this.buildReceiptHTML(s, "print"));
+    this.withQR(() => this.printHtml(this.buildReceiptHTML(s, "print")));
     this.logActivity("Factura impresa" + (s.number ? " No. " + s.number : ""));
   },
 
@@ -362,8 +383,9 @@ Object.assign(POSApp.prototype, {
   openReceiptPreview(sale) {
     if (!sale) return;
     this._previewSale = sale;
-    document.getElementById("receiptPreviewFrame").srcdoc =
-      this.buildReceiptHTML(sale, "screen");
+    const frame = document.getElementById("receiptPreviewFrame");
+    frame.srcdoc = ""; /* nunca se ve la factura anterior mientras carga el QR */
+    this.withQR(() => (frame.srcdoc = this.buildReceiptHTML(this._previewSale, "screen")));
     this.showModal("receiptPreviewModal");
     this.prepareReceiptImage(sale);
   },

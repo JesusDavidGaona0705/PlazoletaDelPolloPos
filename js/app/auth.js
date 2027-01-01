@@ -158,14 +158,10 @@ Object.assign(POSApp.prototype, {
 
   finishLogin() {
     document.getElementById("loginScreen").classList.add("hidden");
-    document.getElementById("loadingScreen").classList.remove("hidden");
-    setTimeout(() => {
-      document.getElementById("loadingScreen").classList.add("hidden");
-      this.setupAppForRole();
-      Toast.success(
-        `Bienvenido ${this.currentRole === "admin" ? "Admin" : "Empleado"}`,
-      );
-    }, 400);
+    this.setupAppForRole();
+    Toast.success(
+      `Bienvenido ${this.currentRole === "admin" ? "Admin" : "Empleado"}`,
+    );
   },
 
   logout() {
@@ -307,6 +303,7 @@ Object.assign(POSApp.prototype, {
       const pt = document.getElementById("pageTitle");
       if (pt) pt.textContent = titles[name] || "";
     }
+    if (this._pages) this._pages.inventory = this._pages.clients = null;
     this.moveNavIndicator(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
     this.render();

@@ -1,4 +1,4 @@
-LA PLAZOLETA DEL POLLO - POS  (versión 2.12.1)
+LA PLAZOLETA DEL POLLO - POS  (versión 2.13.0)
 =============================================
 
 CONTENIDO DE ESTA CARPETA
@@ -225,6 +225,22 @@ CAMBIOS 2.7.0 (factura en una hoja, vista previa del enlace y varias cajas)
   - REGLAS DE FIREBASE NUEVAS: pega firebase-reglas-2-con-cuentas.json en Firebase → Realtime Database
     → Reglas → Publicar. Los empleados ya no pueden modificar ni borrar ventas ni clientes (solo
     crearlos); cobrar un fiado y las mesas siguen funcionando. Hasta que las pegues todo sigue como antes.
+
+CAMBIOS 2.13.0 (más rápida)
+  - Abre de una vez: después de la primera visita, la app sale de la copia guardada en el equipo, sin
+    esperar a internet. Las versiones nuevas se descargan por detrás.
+  - Versión nueva: sale el aviso «Hay una versión nueva de la app» con el botón «Actualizar». También se
+    aplica sola al salir de la app si no hay nada pendiente, o al cerrarla y abrirla. Nunca se recarga
+    con un pedido, una ventana abierta, algo escrito o una venta enviándose.
+  - Ventas, Inventario y Clientes muestran de a 50, con el botón «Ver más». Los totales, el buscador, el
+    CSV y la impresión siguen usando todos los registros.
+  - Los buscadores esperan un instante a que termines de escribir, así no se traba el teclado.
+  - Solo se dibuja la pantalla que estás viendo.
+  - Las fotos nuevas de productos pesan menos (WebP; en iPhone, JPEG como antes). Las que ya tienes no
+    cambian.
+  - Equipo nuevo: mientras llegan los datos se ven bloques grises, en vez de «Sin ventas» o ceros.
+  - Medición de velocidad (Vercel Speed Insights): queda lista, pero solo mide si la activas en Vercel.
+    No envía ventas ni clientes.
 
 CAMBIOS 2.12.1 (Pronóstico en su propia ventana)
   - La sugerencia de pollos salió de Inicio y ahora es una sección: «Pronóstico» (solo administrador). En

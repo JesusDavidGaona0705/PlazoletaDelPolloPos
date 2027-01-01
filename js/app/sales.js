@@ -669,6 +669,7 @@ Object.assign(POSApp.prototype, {
   showAllSales() {
     const q = document.getElementById("allSalesSearch");
     if (q) q.value = "";
+    if (this._pages) this._pages.sales = null;
     this.renderAllSales();
     this.showModal("allSalesModal");
   },
@@ -692,7 +693,7 @@ Object.assign(POSApp.prototype, {
         ? '<div class="empty-state"><i class="ic ic-search"></i><p>Ninguna venta coincide</p></div>'
         : '<div class="empty-state"><i class="ic ic-receipt"></i><p>Sin ventas</p></div>';
     } else {
-      c.innerHTML = all
+      c.innerHTML = this.listPage("sales", nq, all)
         .map(
           (s) =>
             `<div
@@ -714,7 +715,7 @@ Object.assign(POSApp.prototype, {
                 <button class="btn btn-outline btn-sm"
                   onclick="app.showSaleDetail('${Utils.sanitizeInput(s.id)}',false)" style="min-height:32px" aria-label="Ver venta"><i class="ic ic-eye"></i></button>${this.currentRole === "admin" ? `<button class="btn btn-primary btn-sm" onclick="app.requestEditSale('${Utils.sanitizeInput(s.id)}',false)" style="min-height:32px" aria-label="Editar venta"><i class="ic ic-pencil"></i></button><button class="btn btn-danger btn-sm" onclick="app.requestDeleteSale('${Utils.sanitizeInput(s.id)}',false)" style="min-height:32px" title="Eliminar factura" aria-label="Eliminar factura"><i class="ic ic-trash-2"></i></button>` : ""}</div></div></div>`,
         )
-        .join("");
+        .join("") + this.moreButton("sales", all.length);
     }
   },
 

@@ -17,17 +17,70 @@ const EMOJI_ICON = {
   "🍋": "citrus", "🍇": "grape", "📦": "package-open", "🧑‍🍳": "utensils",
 };
 
+/* Crear un formateador es lento y una lista lo usa cientos de veces: se crean una sola vez */
+const FMT_MONEY = new Intl.NumberFormat(CONFIG.locale, {
+  style: "currency",
+  currency: CONFIG.currency,
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
+const FMT_NUMBER = new Intl.NumberFormat(CONFIG.locale);
+
 const Utils = {
   formatCurrency(amount) {
-    return new Intl.NumberFormat(CONFIG.locale, {
-      style: "currency",
-      currency: CONFIG.currency,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(amount || 0);
+    return FMT_MONEY.format(amount || 0);
   },
   formatNumber(num) {
-    return new Intl.NumberFormat(CONFIG.locale).format(num || 0);
+    return FMT_NUMBER.format(num || 0);
+  },
+  /* Espera a que se deje de escribir. flush() hace ya lo pendiente (y dice si había algo); cancel() lo descarta. */
+  debounce(fn, ms = 150) {
+    let t = null;
+    const run = () => {
+      clearTimeout(t);
+      t = null;
+      fn();
+    };
+    const later = () => {
+      clearTimeout(t);
+      t = setTimeout(run, ms);
+    };
+    later.cancel = () => {
+      clearTimeout(t);
+      t = null;
+    };
+    later.flush = () => {
+      if (!t) return false;
+      run();
+      return true;
+    };
+    return later;
+  },
+  /* Descarga un script propio la primera vez que se necesita. Si falla, el siguiente intento empieza de nuevo. */
+  loadOnce(src) {
+    const all = this._scripts || (this._scripts = {});
+    if (!all[src]) {
+      all[src] = new Promise((res, rej) => {
+        const s = document.createElement("script");
+        s.src = src;
+        const fail = () => {
+          delete all[src];
+          s.remove();
+          rej(new Error("no se pudo descargar " + src.split("/").pop()));
+        };
+        const t = setTimeout(fail, 10000);
+        s.onload = () => {
+          clearTimeout(t);
+          res();
+        };
+        s.onerror = () => {
+          clearTimeout(t);
+          fail();
+        };
+        document.head.appendChild(s);
+      });
+    }
+    return all[src];
   },
   formatDate(ts) {
     return new Date(ts).toLocaleString(CONFIG.locale, {
@@ -171,7 +224,9 @@ const Utils = {
           c.width = w;
           c.height = h;
           c.getContext("2d").drawImage(img, 0, 0, w, h);
-          res(c.toDataURL("image/jpeg", q));
+          /* Safari no crea WebP: toDataURL devuelve otro tipo y se usa JPEG */
+          const webp = c.toDataURL("image/webp", q);
+          res(webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/jpeg", q));
         };
         img.onerror = rej;
         img.src = e.target.result;

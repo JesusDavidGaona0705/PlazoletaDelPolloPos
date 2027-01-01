@@ -1,6 +1,8 @@
 /* Núcleo de la aplicación: estado, guardado, renderizado general y eventos.
    Las demás áreas se añaden a POSApp.prototype desde los archivos de js/app/. */
 
+const LIST_PAGE = 50; /* registros que se dibujan de una vez en las listas largas */
+
 class POSApp {
   constructor() {
     this.state = {
@@ -76,7 +78,7 @@ class POSApp {
     document.getElementById("loadingScreen").classList.add("hidden");
     this.logActivity("Sistema iniciado");
     setInterval(() => this.autoBackup(), 5 * 60 * 1000);
-    setInterval(() => Cloud.schedulePush(), 30000);
+    setInterval(() => Cloud.tick(), 30000);
     this.setAccountsMode(Cloud.accountsFlag());
     PWA.register();
     Cloud.start(this);
@@ -141,6 +143,7 @@ class POSApp {
     });
     if (this.state.activityLog.length > 200)
       this.state.activityLog = this.state.activityLog.slice(0, 200);
+    Cloud.touch(); /* no siempre le sigue un saveState(): sube en la próxima revisión */
   }
 
   showModal(id) {
@@ -248,36 +251,106 @@ class POSApp {
     setTimeout(() => bi.classList.remove("show"), 2000);
   }
 
+  /* Dibuja lo común (encabezado, contadores, carrito) y solo la sección que se ve; las demás se
+     dibujan al entrar (showSection también pasa por aquí). */
   render() {
     if (this.ensureData(false)) this.saveState();
+    const on = (s) => this.state.currentSection === s;
+    const admin = this.currentRole === "admin";
     this.renderDashboard();
     if (this.renderForecast) this.renderForecast();
     clearTimeout(this._drinkT);
     if (!this._drinkTried) this._drinkT = setTimeout(() => this.ensureDrinkRank(), 1200);
-    this.renderSellSections();
+    if (on("home")) this.renderRecentSales();
+    if (on("sell")) {
+      this.renderSellSections();
+      this.renderTables();
+      if (admin) this.renderOrderClients();
+    }
     this.renderCart();
-    this.renderTables();
     if (
       document.getElementById("tableDetailModal")?.classList.contains("active")
     )
       this.renderTableDetail();
-    if (this.currentRole === "admin") {
+    if (admin && on("products")) {
       this.renderCategoryTabs();
       this.renderProductsManage();
       this.renderInventory();
+      this.renderUsageHistory();
+      this.renderMermas();
+      this.renderStockHistory();
+    }
+    if (admin && on("cash")) {
       this.renderExpenses();
       this.renderPendingSales();
       this.renderAbonos();
       this.updateArqueoPreview();
-      this.renderUsageHistory();
-      this.renderMermas();
-      this.renderStockHistory();
       this.renderArqueos();
+    }
+    if (admin && on("reports")) {
       this.renderActivityLog();
       this.renderReports();
-      this.renderClients();
     }
-    this.renderRecentSales();
+    if (admin && on("clients")) this.renderClients();
+    this.showWaiting();
+  }
+
+  /* ---------- listas largas: de a 50 con «Ver más» ----------
+     Solo limita lo que se dibuja; totales, búsqueda, CSV e impresión usan todos los registros.
+     `q` es lo buscado: al cambiar se vuelve a empezar. Un cambio de otra caja no contrae la lista. */
+  listPage(key, q, list) {
+    const P = this._pages || (this._pages = {});
+    if (!P[key] || P[key].q !== q) P[key] = { q, n: LIST_PAGE };
+    return list.slice(0, P[key].n);
+  }
+
+  moreButton(key, total) {
+    const n = this._pages[key].n;
+    return n < total
+      ? `<button type="button" class="btn btn-outline btn-block list-more" onclick="app.showMore('${key}')">Ver más (${Utils.formatNumber(n)} de ${Utils.formatNumber(total)})</button>`
+      : "";
+  }
+
+  showMore(key) {
+    const from = this._pages[key].n;
+    this._pages[key].n += LIST_PAGE;
+    const [render, box] = {
+      sales: ["renderAllSales", "allSalesList"],
+      inventory: ["renderInventory", "inventoryGrid"],
+      clients: ["renderClients", "clientsList"],
+    }[key];
+    const el = document.getElementById(box);
+    const y = el.scrollTop;
+    this[render]();
+    el.scrollTop = y;
+    /* El botón tocado ya no existe: el foco sigue en el primer registro nuevo */
+    const next = el.children[from] && el.children[from].querySelector("button");
+    if (next) next.focus({ preventScroll: true });
+  }
+
+  /* Equipo sin datos que espera los primeros de la nube: bloques grises en vez de «vacío» o ceros.
+     Cloud vuelve a llamar a render() cuando llegan, se confirma que no hay, falla o pasa el límite. */
+  showWaiting() {
+    const wait = Cloud.waitingFirst();
+    document.body.classList.toggle("is-waiting", wait);
+    document.querySelector("main").setAttribute("aria-busy", wait);
+    if (!wait) return;
+    const bones = (n, cls) => `<div class="bone ${cls || ""}"></div>`.repeat(n);
+    const row = bones(6);
+    const fill = {
+      home: { recentSalesList: row },
+      sell: { sellSections: `<div class="products-grid">${bones(12, "bone-card")}</div>` },
+      products: { productsManageList: row, inventoryGrid: row },
+      cash: { expensesList: row, pendingSalesList: row, abonosList: row },
+      reports: { activityLogList: row },
+      clients: { clientsList: row },
+    }[this.state.currentSection];
+    for (const id in fill) {
+      const el = document.getElementById(id);
+      el._sig = null; /* renderInventory() compara con lo último que dibujó */
+      el.innerHTML = fill[id];
+    }
+    if (this.state.currentSection === "sell") document.getElementById("sellCatNav").innerHTML = "";
   }
 
   setupEventListeners() {
@@ -350,6 +423,23 @@ class POSApp {
         this.state.selectedMermaType = b.dataset.type;
       }),
     );
+    /* Buscadores: se espera a que se deje de escribir; al buscar se lee el texto que haya en ese momento */
+    const searches = {
+      sellSearch: (v) => this.setSellQuery(v),
+      inventorySearch: () => this.renderInventory(),
+      clientSearch: () => this.renderClients(),
+      allSalesSearch: () => this.renderAllSales(),
+    };
+    Object.keys(searches).forEach((id) => {
+      const inp = document.getElementById(id);
+      inp.addEventListener(
+        "input",
+        Utils.debounce(() => {
+          searches[id](inp.value);
+          this.showWaiting();
+        }),
+      );
+    });
     document.querySelectorAll(".modal-overlay").forEach((o) =>
       o.addEventListener("click", (e) => {
         if (e.target === o) this.dismissModal(o.id);

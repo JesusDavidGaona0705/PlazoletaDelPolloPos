@@ -337,6 +337,42 @@ button {
   pointer-events: none;
   display: flex !important;
 }
+/* Botón «Ver más» al final de una lista larga */
+.btn.list-more {
+  grid-column: 1 / -1;
+  min-height: 44px;
+  margin-top: 8px;
+}
+/* Esqueletos: bloques mientras llegan los primeros datos de la nube */
+.bone,
+.is-waiting .main-content :is(.card-value, .chicken-count) {
+  background: var(--bg3);
+  border-radius: var(--rs);
+}
+.bone {
+  height: 52px;
+  margin-bottom: 8px;
+}
+.bone-card {
+  height: 150px;
+  margin: 0;
+}
+.is-waiting .main-content :is(.card-value, .chicken-count) {
+  width: 5em;
+  max-width: 70%;
+  color: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bone,
+  .is-waiting .main-content :is(.card-value, .chicken-count) {
+    animation: bone 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes bone {
+    to {
+      opacity: 0.45;
+    }
+  }
+}
 .loading-spinner {
   width: 32px;
   height: 32px;

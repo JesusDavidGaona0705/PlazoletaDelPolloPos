@@ -399,7 +399,6 @@
               type="search"
               placeholder="Buscar producto"
               autocomplete="off"
-              oninput="app.setSellQuery(this.value)"
             />
             <span class="kbd">/</span>
           </label>
@@ -549,7 +548,6 @@
                 placeholder="Buscar producto"
                 autocomplete="off"
                 aria-label="Buscar producto en el inventario"
-                oninput="app.renderInventory()"
               />
             </div>
             <input type="text" class="form-input" id="entrySupplier" maxlength="60" autocomplete="off" placeholder="Proveedor (opcional)" aria-label="Proveedor (opcional)" />
@@ -883,7 +881,6 @@
             type="text"
             id="clientSearch"
             placeholder="Buscar cliente..."
-            oninput="app.filterClients()"
           />
         </div>
         <div id="clientsList"></div>
@@ -1669,7 +1666,6 @@
             placeholder="Buscar por nombre o número de factura"
             autocomplete="off"
             aria-label="Buscar ventas"
-            oninput="app.renderAllSales()"
           />
         </div>
         <div id="allSalesList" style="max-height: 60vh; overflow-y: auto"></div>
@@ -2086,8 +2082,6 @@
     <script src="js/config.js"></script>
     <script src="js/security.js"></script>
     <script src="js/utils.js"></script>
-    <script src="vendor/qr/qrcode.js"></script>
-    <script src="vendor/html-to-image/html-to-image.js"></script>
     <script src="js/receipt-assets.js"></script>
     <script src="js/pwa.js"></script>
     <script src="js/cloud.js"></script>
@@ -2106,5 +2100,17 @@
     <script src="js/app/forecast.js"></script>
     <script src="js/app/sound.js"></script>
     <script src="js/main.js"></script>
+    <!-- Velocidad real de los equipos (Vercel Speed Insights): solo en el sitio publicado. Si no está
+         activado en Vercel no pasa nada. Solo se envían tiempos de carga y la dirección sin parámetros. -->
+    <script>
+      if (location.hostname === "plazoleta-del-pollo-pos.vercel.app") {
+        window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
+        si("beforeSend", function (e) { e.url = location.origin + location.pathname; return e; });
+        var siScript = document.createElement("script");
+        siScript.defer = true;
+        siScript.src = "/_vercel/speed-insights/script.js";
+        document.head.appendChild(siScript);
+      }
+    </script>
   </body>
 </html>

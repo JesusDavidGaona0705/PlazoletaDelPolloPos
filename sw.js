@@ -1,9 +1,10 @@
-/* Service worker: permite abrir la app sin internet y acelera la carga.
-   - Código propio (js/css): primero la red, si no hay internet la copia guardada.
-   - Librerías, fuentes e íconos: se guardan al primer uso.
-   - Página principal: busca la versión nueva en la red y, si no hay internet, usa la guardada.
-   - No toca las conexiones a Firebase (base de datos y cuentas). */
-const VERSION='pollo-pos-2.12.1';
+/* Service worker: abre la app desde la copia guardada, sin esperar a la red y también sin internet.
+   - Cada versión guarda TODOS sus archivos juntos en su propia caché; HTML, JS y CSS salen siempre
+     de esa misma versión y nunca se mezclan. Si falla un archivo, la versión nueva no se instala.
+   - La versión nueva se instala por detrás y espera; js/pwa.js decide cuándo activarla.
+   - Hay que subir VERSION en cada publicación: si no, los equipos siguen con la copia anterior.
+   - No toca las conexiones a Firebase ni las mediciones de Vercel. */
+const VERSION='pollo-pos-2.13.0';
 const PRECACHE = [
   './',
   'index.html',
@@ -50,24 +51,21 @@ const PRECACHE = [
   'vendor/firebase/firebase-auth-compat.js',
 ];
 const CDN_HOSTS=['cdnjs.cloudflare.com','cdn.jsdelivr.net','www.gstatic.com'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>Promise.all(PRECACHE.map(u=>c.add(u).catch(()=>{})))))});
+/* addAll es todo o nada; cache:'reload' evita guardar una copia vieja de la caché del navegador */
+self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(PRECACHE.map(u=>new Request(u,{cache:'reload'})))))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('pollo-pos-')&&k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+/* La página pide activar: con `v` solo si ya está usando esta misma versión; sin `v`, siempre */
+self.addEventListener('message',e=>{const d=e.data||{};if(d.activar&&(!d.v||VERSION==='pollo-pos-'+d.v))self.skipWaiting()});
 self.addEventListener('fetch',e=>{
  const req=e.request;if(req.method!=='GET')return;
- const url=new URL(req.url);if(url.protocol!=='http:'&&url.protocol!=='https:')return;
- const mine=url.origin===self.location.origin,cdn=CDN_HOSTS.includes(url.hostname);
+ const url=new URL(req.url),mine=url.origin===self.location.origin,cdn=CDN_HOSTS.includes(url.hostname);
  if(!mine&&!cdn)return;
- if(req.mode==='navigate'){
-  e.respondWith((async()=>{const cache=await caches.open(VERSION);
-   try{const res=await Promise.race([fetch(req),new Promise((_,rj)=>setTimeout(()=>rj(new Error('lento')),4000))]);
-    if(res&&res.ok){cache.put('index.html',res.clone())}return res}
-   catch(err){return (await cache.match('index.html'))||(await cache.match('./'))||Response.error()}})());return}
- if(mine&&/\.(js|css|html|json|webmanifest|mp3)$/.test(url.pathname)){
-  /* Código propio y el sonido de venta: primero la red (así nunca se mezcla HTML nuevo con JS viejo); sin internet, la copia guardada */
-  e.respondWith((async()=>{const cache=await caches.open(VERSION);
-   try{const res=await Promise.race([fetch(req,{cache:'no-cache'}),new Promise((_,rj)=>setTimeout(()=>rj(new Error('lento')),4000))]);
-    if(res&&res.status===200)cache.put(req,res.clone());return res}
-   catch(err){return (await cache.match(req))||Response.error()}})());return}
- e.respondWith((async()=>{const cache=await caches.open(VERSION);const hit=await cache.match(req);
-  const net=fetch(req).then(res=>{if(res&&(res.ok||res.type==='opaque'))cache.put(req,res.clone());return res}).catch(()=>null);
-  return hit||(await net)||Response.error()})())});
+ if(mine&&url.pathname.startsWith('/_vercel/'))return;
+ const base=new URL('./',self.location).pathname,nav=req.mode==='navigate';
+ const home=nav&&(url.pathname===base||url.pathname===base+'index.html');
+ e.respondWith((async()=>{const cache=await caches.open(VERSION);
+  /* Safari pide el audio por partes y no acepta la copia entera: primero la red */
+  if(req.headers.has('range')){try{return await fetch(req)}catch(err){return (await cache.match(req.url))||Response.error()}}
+  const hit=await cache.match(home?'index.html':req);if(hit)return hit;
+  try{const res=await fetch(req);if(cdn&&(res.ok||res.type==='opaque'))cache.put(req,res.clone());return res}
+  catch(err){return (nav&&await cache.match('index.html'))||Response.error()}})())});

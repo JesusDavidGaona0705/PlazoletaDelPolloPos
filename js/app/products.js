@@ -665,7 +665,7 @@ Object.assign(POSApp.prototype, {
     c.innerHTML = prods
       .map((p) => {
         const picture = p.image
-          ? `<img src="${p.image}">`
+          ? `<img src="${p.image}" alt="" loading="lazy" decoding="async">`
           : `<div class="product-manage-emoji">${Utils.iconHTML(this.emojiOf(p))}</div>`;
         const info = this.getChickenInfo(p);
         const portion = info
@@ -714,13 +714,14 @@ Object.assign(POSApp.prototype, {
     const qi = document.getElementById("inventorySearch");
     const nq = this.normText(qi ? qi.value : "").trim();
     const all = this.inventoryProducts();
-    const ip = all.filter((p) => !nq || this.normText(p.name).includes(nq));
+    const found = all.filter((p) => !nq || this.normText(p.name).includes(nq));
+    const ip = this.listPage("inventory", nq, found);
     this.bindInventory(c);
     /* Si la lista es la misma (solo cambió el stock) se actualizan los números en su sitio: el campo
        donde se está escribiendo no se vuelve a crear y no pierde el foco ni el teclado */
     const sig = JSON.stringify(
       ip.length
-        ? ip.map((p) => [p.id, p.name, p.price, this.emojiOf(p), String(p.image || "").length, String(p.image || "").slice(-24)])
+        ? [found.length, ...ip.map((p) => [p.id, p.name, p.price, this.emojiOf(p), String(p.image || "").length, String(p.image || "").slice(-24)])]
         : [nq, all.length],
     );
     if (c._sig !== sig) {
@@ -736,7 +737,7 @@ Object.assign(POSApp.prototype, {
               const name = Utils.sanitizeInput(p.name);
               return `<div class="inventory-item" data-pid="${Utils.sanitizeInput(p.id)}">
               <div class="inv-top">
-                ${p.image ? `<img class="inv-pic" src="${p.image}" alt="">` : `<span class="inv-pic">${Utils.iconHTML(this.emojiOf(p))}</span>`}
+                ${p.image ? `<img class="inv-pic" src="${p.image}" alt="" loading="lazy" decoding="async">` : `<span class="inv-pic">${Utils.iconHTML(this.emojiOf(p))}</span>`}
                 <div class="inv-info"><h4 title="${name}">${name}</h4><p class="num">${Utils.formatCurrency(p.price)}</p></div>
                 <button type="button" class="icon-btn" data-act="edit" title="Editar" aria-label="Editar ${name}"><i class="ic ic-pencil"></i></button>
                 <button type="button" class="icon-btn danger" data-act="del" title="Eliminar" aria-label="Eliminar ${name}"><i class="ic ic-trash-2"></i></button>
@@ -751,7 +752,7 @@ Object.assign(POSApp.prototype, {
               </div>
             </div>`;
             })
-            .join("")
+            .join("") + this.moreButton("inventory", found.length)
         : `<div class="empty-state" style="grid-column:1/-1">${
             all.length
               ? '<i class="ic ic-search"></i><p>Ningún producto coincide</p>'

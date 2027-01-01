@@ -29,7 +29,7 @@ Object.assign(POSApp.prototype, {
       p.favorite ? "favorite" : "",
     ].join(" ");
     const picture = p.image
-      ? `<img src="${p.image}" class="product-image">`
+      ? `<img src="${p.image}" class="product-image" alt="" loading="lazy" decoding="async">`
       : `<div class="product-image-placeholder">${Utils.iconHTML(this.emojiOf(p))}</div>`;
     const nv = p.hasVariants && p.variants ? p.variants.length : 0;
     return `
@@ -394,6 +394,7 @@ Object.assign(POSApp.prototype, {
     document.getElementById("mixtoEfectivo").value = "";
     document.getElementById("mixtoTransferencia").value = "";
     document.getElementById("mixtoTotalCubierto").textContent = "$0";
+    this.preloadReceiptLibs();
     this.setupClientCombo();
     this.pickClient("");
     const inv = document.getElementById("checkoutInvoiceName");
@@ -444,11 +445,12 @@ Object.assign(POSApp.prototype, {
     inp.dataset.bound = "1";
     const list = document.getElementById("checkoutClientList");
     const clear = document.getElementById("checkoutClientClear");
+    this._clientSearch = Utils.debounce(() => this.openClientList());
     inp.addEventListener("input", () => {
       const hid = document.getElementById("checkoutClient");
-      if (hid.value) hid.value = ""; /* al escribir se suelta el cliente elegido */
+      if (hid.value) hid.value = ""; /* al escribir se suelta el cliente elegido, sin esperar */
       this.updateCheckoutRules();
-      this.openClientList();
+      this._clientSearch();
     });
     inp.addEventListener("focus", () => {
       this.openClientList();
@@ -470,7 +472,11 @@ Object.assign(POSApp.prototype, {
     list.addEventListener("mousedown", (e) => e.preventDefault());
     list.addEventListener("click", (e) => {
       const li = e.target.closest("[data-cid]");
-      if (li) this.pickClient(li.dataset.cid);
+      if (!li) return;
+      /* Tocó una opción de la lista anterior al último texto: solo vale si sigue coincidiendo */
+      const cid = li.dataset.cid;
+      if (this._clientSearch.flush() && !this._combo.items.some((i) => i.id === cid)) return;
+      this.pickClient(cid);
     });
     clear.addEventListener("mousedown", (e) => e.preventDefault());
     clear.addEventListener("click", () => {
@@ -483,6 +489,7 @@ Object.assign(POSApp.prototype, {
     const inp = document.getElementById("checkoutClientInput");
     const list = document.getElementById("checkoutClientList");
     if (!inp || !list) return;
+    this._clientSearch.cancel();
     const hid = document.getElementById("checkoutClient").value;
     const sel = hid ? (this.state.clients || []).find((c) => c.id === hid) : null;
     /* Con un cliente ya elegido y el campo sin tocar, se muestra la lista completa */
@@ -517,6 +524,7 @@ Object.assign(POSApp.prototype, {
   closeClientList() {
     const inp = document.getElementById("checkoutClientInput");
     const list = document.getElementById("checkoutClientList");
+    if (this._clientSearch) this._clientSearch.cancel();
     if (list) list.hidden = true;
     if (inp) {
       inp.setAttribute("aria-expanded", "false");
@@ -548,6 +556,8 @@ Object.assign(POSApp.prototype, {
   },
 
   onClientKey(e) {
+    /* Flechas y Enter usan el texto de ahora, aunque la búsqueda aún esté en espera */
+    if (["ArrowDown", "ArrowUp", "Enter"].includes(e.key)) this._clientSearch.flush();
     const list = document.getElementById("checkoutClientList");
     const isOpen = list && !list.hidden;
     const c = this._combo || { items: [], active: -1 };
@@ -608,7 +618,7 @@ Object.assign(POSApp.prototype, {
     else if (cashGroup) cashGroup.style.opacity = "";
     /* Si cambió el estado (pagado/pendiente) con la lista abierta, se vuelve a armar */
     const list = document.getElementById("checkoutClientList");
-    if (list && !list.hidden && document.activeElement === inp) this.openClientList();
+    if (list && !list.hidden && document.activeElement === inp) this._clientSearch();
   },
 
   openClientFromCheckout() {
