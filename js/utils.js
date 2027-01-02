@@ -117,15 +117,16 @@ const Utils = {
     const csv =
       "\ufeff" +
       rows.map((r) => r.map((c) => Utils.csvCell(c)).join(";")).join("\r\n");
+    Utils.downloadFile(name, new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  },
+  downloadFile(name, blob) {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(
-      new Blob([csv], { type: "text/csv;charset=utf-8" }),
-    );
+    a.href = URL.createObjectURL(blob);
     a.download = name;
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   },
   /* Pollos como fracción legible: 9.75 → "9 ¾", 0.5 → "½", 0.125 → "⅛". */
   formatChickens(n) {

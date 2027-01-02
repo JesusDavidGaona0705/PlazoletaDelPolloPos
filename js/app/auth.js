@@ -234,7 +234,8 @@ Object.assign(POSApp.prototype, {
     if (this.currentRole !== "admin")
       [
         "cashExpected", "cashFund", "cashExpectedArqueo", "cashDifference", "ventasEfectivo",
-        "ventasTransferencia", "ventasMetodoLista", "shiftsList", "expensesList", "abonosList",
+        "ventasTransferencia", "ventasMetodoLista", "shiftsList",
+        "transfersSummary", "transfersList", "transfersOldList", "resetTransfers", "expensesList", "abonosList",
         "pendingSalesList", "arqueosHistoryList", "repVentasHoy", "repGastos", "repUtilidad",
         "salesByHourChart", "activityLogList",
       ].forEach((id) => (document.getElementById(id).textContent = ""));

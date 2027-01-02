@@ -190,6 +190,7 @@ class POSApp {
      con cambios sin guardar pregunta antes; hideModal() cierra siempre, sin preguntar. */
   dismissModal(id) {
     if (id === "switchModal" && this._switching) return; /* hasta que entre o falle */
+    if (id === "restoreModal" && this._restoring) return;
     if (id === "editSaleModal" && this.editSaleDirty()) {
       this.ask(
         {
@@ -292,6 +293,7 @@ class POSApp {
       this.renderAbonos();
       this.updateArqueoPreview();
       this.renderShifts();
+      this.renderTransfers();
     }
     if (admin && on("reports")) {
       this.renderArqueos();
@@ -299,6 +301,7 @@ class POSApp {
       this.renderReports();
     }
     if (admin && on("clients")) this.renderClients();
+    this.remindBackup();
     this.showWaiting();
   }
 
@@ -325,6 +328,8 @@ class POSApp {
       sales: ["renderAllSales", "allSalesList"],
       inventory: ["renderInventory", "inventoryGrid"],
       clients: ["renderClients", "clientsList"],
+      transfers: ["renderTransfers", "transfersList"],
+      transfersOld: ["renderTransfers", "transfersOldList"],
     }[key];
     const el = document.getElementById(box);
     const y = el.scrollTop;

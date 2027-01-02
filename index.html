@@ -725,6 +725,22 @@
           <div id="shiftsList"></div>
         </div>
 
+        <div class="card mb-2" id="transfersCard">
+          <div class="section-header" style="margin-bottom: 0.5rem">
+            <h3 style="font-size: 0.9rem"><i class="ic ic-smartphone"></i> Transferencias</h3>
+            <span class="nav-badge" id="transferBadge" style="display: none; position: static">0</span>
+          </div>
+          <p class="stat-sub" style="margin-bottom: 0.5rem">
+            Mira en el banco si cada una llegó y márcala. Marcar no cambia las ventas ni los totales.
+          </p>
+          <dl class="shift-nums transfer-nums" id="transfersSummary"></dl>
+          <div id="transfersList"></div>
+          <details class="fold" id="transfersOld" ontoggle="app.renderTransfers()" hidden>
+            <summary></summary>
+            <div id="transfersOldList"></div>
+          </details>
+        </div>
+
         <div class="card mb-2">
           <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-notebook-pen"></i> Registrar gasto</h3>
           <div class="form-group">
@@ -1835,6 +1851,7 @@
         <p style="margin-bottom: 0.6rem; font-size: 0.8rem">¿Archivar y empezar un día nuevo? Las ventas, los abonos y los gastos se archivan, los pendientes se conservan y el <b>fondo de caja vuelve a $0</b>.</p>
         <div id="resetOpenTables" class="warn-box" style="display: none"></div>
         <div id="resetOpenShifts" class="warn-box" hidden></div>
+        <div id="resetTransfers" class="warn-box" hidden></div>
         <div class="form-group">
           <label class="form-label">Crudos para mañana</label
           ><input type="text" class="form-input qty-input" id="leftoverRawForTomorrow" placeholder="0" />
@@ -2053,6 +2070,28 @@
       </div>
     </div>
 
+    <div class="modal-overlay" id="restoreModal" role="dialog" aria-modal="true" aria-labelledby="restoreTitle">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 class="modal-title" id="restoreTitle"><i class="ic ic-upload"></i> Restaurar una copia</h3>
+          <button class="modal-close" aria-label="Cerrar" onclick="app.dismissModal('restoreModal')">
+            &times;
+          </button>
+        </div>
+        <p class="sync-note">Agrega lo que está en la copia y falta en la nube. No borra ni cambia nada de lo que tienes hoy.</p>
+        <div class="form-group">
+          <label class="form-label" for="restoreFile">Archivo de la copia</label
+          ><input type="file" class="form-input" id="restoreFile" accept=".json,application/json" onchange="app.openRestoreFile()" />
+        </div>
+        <div id="restoreMsg" class="sync-note" role="status"></div>
+        <div id="restoreBody"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="app.dismissModal('restoreModal')">Cerrar</button>
+          <button type="button" class="btn btn-primary" id="restoreBtn" onclick="app.confirmRestore()" hidden>Restaurar lo marcado</button>
+        </div>
+      </div>
+    </div>
+
     <div class="modal-overlay" id="personModal" role="dialog" aria-modal="true" aria-labelledby="personTitle">
       <div class="modal">
         <div class="modal-header">
@@ -2176,6 +2215,8 @@
     <script src="js/app/chickens.js"></script>
     <script src="js/app/cash.js"></script>
     <script src="js/app/shifts.js"></script>
+    <script src="js/app/transfers.js"></script>
+    <script src="js/app/backup.js"></script>
     <script src="js/app/clients.js"></script>
     <script src="js/app/receipt.js"></script>
     <script src="js/app/tables.js"></script>

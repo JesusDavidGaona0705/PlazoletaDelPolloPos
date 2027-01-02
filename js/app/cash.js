@@ -198,6 +198,12 @@ Object.assign(POSApp.prototype, {
     ws.textContent = shifts.length
       ? `Sin entregar: turno de ${shifts.map((r) => r.name).join(", ")}. Pide que lo entregue antes de cerrar. Si cierras ahora, ese turno sigue abierto, pero ya no se podrá calcular si faltó o sobró dinero.`
       : "";
+    const falta = this.transferRows().filter((r) => !r.st);
+    const wt = document.getElementById("resetTransfers");
+    wt.hidden = !falta.length;
+    wt.textContent = falta.length
+      ? `${falta.length === 1 ? "Falta 1 transferencia" : `Faltan ${falta.length} transferencias`} por verificar (${Utils.formatCurrency(this.transferSum(falta))}). Puedes cerrar: siguen en Caja, Transferencias, hasta que las marques.`
+      : "";
     this.showModal("resetDayModal");
   },
 
@@ -219,6 +225,7 @@ Object.assign(POSApp.prototype, {
       Toast.error("Valores inválidos");
       return;
     }
+    this.keepTransfers();
     this.freezeShifts();
     const cut = Utils.now() - 180 * 864e5;
     const oldStock = this.state.stockHistory.filter(

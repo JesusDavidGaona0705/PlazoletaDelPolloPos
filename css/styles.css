@@ -3549,6 +3549,74 @@ h4 > .ic,
 .shift-row .warn-box {
   margin: 8px 0 0;
 }
+/* Transferencias por verificar */
+.transfer-nums {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 12px;
+}
+.transfer-nums:empty {
+  display: none;
+}
+.shift-nums .bad {
+  color: var(--danger);
+}
+.transfer-row .sale-id {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.transfer-row.is-no .sale-amount {
+  color: var(--danger);
+}
+.transfer-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.transfer-acts .btn {
+  flex: 1 1 110px;
+  min-height: var(--tap);
+}
+.transfer-acts .btn.active {
+  border-color: currentColor;
+}
+.transfer-acts .btn.active[data-st="ok"] {
+  color: var(--success);
+}
+.transfer-acts .btn.active[data-st="no"] {
+  color: var(--danger);
+}
+/* Copia de seguridad: lo que se puede restaurar */
+#restoreFile {
+  height: auto;
+  padding: 8px;
+}
+.restore-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--tap);
+  padding: 8px 0;
+  border-top: 1px solid var(--bd);
+  cursor: pointer;
+}
+.restore-row input {
+  flex: none;
+  accent-color: var(--accent-hover);
+  width: 20px;
+  height: 20px;
+}
+.restore-row span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.restore-row small {
+  display: block;
+  color: var(--tx3);
+  font-size: 13px;
+}
 .acc-session .btn + .btn {
   margin-top: 8px;
 }

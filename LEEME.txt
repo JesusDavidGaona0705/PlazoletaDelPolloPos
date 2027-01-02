@@ -1,4 +1,4 @@
-LA PLAZOLETA DEL POLLO - POS  (versión 2.15.0)
+LA PLAZOLETA DEL POLLO - POS  (versión 2.16.0)
 =============================================
 
 CONTENIDO DE ESTA CARPETA
@@ -8,7 +8,7 @@ CONTENIDO DE ESTA CARPETA
   sw.js, manifest.webmanifest, icons/ ... permiten instalarla como app y abrirla sin internet
   sounds/venta.mp3 ...... sonido al cobrar («Con mucho gusto»); se reemplaza con el mismo nombre
   vendor/ ............... iconos, tipografía y librería de Firebase (copias locales)
-  firebase-reglas-3.json .............. reglas de Firebase definitivas (pegarlas ANTES de publicar la 2.15.0)
+  firebase-reglas-3.json .............. reglas de Firebase definitivas (las mismas de la 2.15.0; la 2.16.0 no las cambia)
   firebase-reglas-3-transicion.json ... solo si algún equipo sigue en la 2.13.0 o anterior
   vercel.json, .vercelignore .......... protecciones de la página y archivos que no se publican
 
@@ -236,6 +236,30 @@ CAMBIOS 2.7.0 (factura en una hoja, vista previa del enlace y varias cajas)
   - REGLAS DE FIREBASE NUEVAS: pega firebase-reglas-2-con-cuentas.json en Firebase → Realtime Database
     → Reglas → Publicar. Los empleados ya no pueden modificar ni borrar ventas ni clientes (solo
     crearlos); cobrar un fiado y las mesas siguen funcionando. Hasta que las pegues todo sigue como antes.
+
+COPIA DE SEGURIDAD (solo administradores)
+  Hacerla (una vez por semana; la app lo recuerda si pasan 7 días):
+    1. Con internet, toca la nube ☁️ -> «Descargar copia». Se guarda un archivo copia-plazoleta-FECHA.json.
+    2. Pásalo a una USB o a tu Drive. Si se queda solo en el mismo equipo, se pierde con él.
+    OJO: trae nombres y teléfonos de tus clientes, ventas y gastos. No lo mandes por chats ni lo compartas.
+    No trae cuentas ni contraseñas.
+  Restaurarla: nube ☁️ -> «Restaurar una copia», elige el archivo, revisa la lista y confirma.
+    - Solo AGREGA lo que falta. No borra ni cambia lo que ya tienes. Antes descarga otra copia de cómo está todo.
+    - Deudas y mesas salen sin marcar: marca solo las que de verdad sigan sin pagar.
+    - Lo que ya está en un día cerrado no vuelve a la caja de hoy.
+    - Un producto que vuelve queda con 0 existencias: revísalas.
+    - Si se corta el internet, restaura otra vez el mismo archivo: sigue con lo que falte.
+
+CAMBIOS 2.16.0 (transferencias por verificar y copia de seguridad)
+  - Caja -> «Transferencias» (solo administradores): cada venta o abono con parte transferida, para mirar en el
+    banco y marcar «Sí llegó» o «No llegó». Marcar no cambia ventas ni totales, y se puede corregir. Si después se
+    edita el valor de la factura, vuelve a «Por verificar».
+  - El número rojo de Caja en el menú ahora suma lo pendiente por cobrar y las transferencias por verificar.
+  - Al cerrar el día avisa cuántas faltan y cuánto suman. No impide cerrar: siguen en la lista hasta marcarlas.
+    Las ya marcadas se quitan a los 30 días. Cierra el día desde un equipo que ya tenga la 2.16.0: si lo cierra uno
+    en 2.15.0, las que falten por verificar no quedan guardadas en la lista.
+  - Copia de seguridad en un archivo, con recordatorio cada 7 días, y restauración (ver arriba).
+  - No hay que cambiar las reglas de Firebase.
 
 CAMBIOS 2.15.0 (menú de la persona y entrega de turno)
   - Mi cuenta: toca tu nombre abajo en el menú (en el celular, el botón de la persona arriba a la derecha).

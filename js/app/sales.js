@@ -555,6 +555,7 @@ Object.assign(POSApp.prototype, {
       S.sales = S.sales.filter((x) => x.id !== s.id);
       S.pendingSales.push(s);
     }
+    if (!S.sales.includes(s) || !(this.saleTransfer(s) > 0)) this.dropTransfer("v", s.id);
     this._editOpen = null;
     this.hideModal("editSaleModal");
     this.saveState();
@@ -1123,6 +1124,7 @@ Object.assign(POSApp.prototype, {
     const restore = document.getElementById("deleteSaleRestore").checked;
     if (restore) this.applySaleInventory(s.items, 1);
     this.state[key].splice(idx, 1);
+    this.dropTransfer("v", s.id);
     this.currentSaleDetail = null;
     this.hideModal("deleteSaleModal");
     const how = restore ? "inventario devuelto" : "inventario sin devolver";

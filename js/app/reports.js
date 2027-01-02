@@ -348,13 +348,10 @@ ${(S.abonos || []).length ? `<h2>Abonos a deudas</h2>
     this.paintVentasDesglose();
     this.fitDashboard();
     const pc = this.state.pendingSales.length;
-    ["pendingBadge", "pendingBadgeCash"].forEach((id) => {
-      const b = document.getElementById(id);
-      if (b) {
-        b.textContent = Utils.formatNumber(pc);
-        b.style.display = pc > 0 ? "block" : "none";
-      }
-    });
+    const pb = document.getElementById("pendingBadgeCash");
+    pb.textContent = Utils.formatNumber(pc);
+    pb.style.display = pc > 0 ? "block" : "none";
+    this.paintTransferBadge();
     document.getElementById("goalCurrent").textContent = Utils.formatChickens(
       this.state.totalChickensSold || 0,
     );

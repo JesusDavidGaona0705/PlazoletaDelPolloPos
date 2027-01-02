@@ -1147,6 +1147,7 @@ const Cloud = (() => {
     if (!first) {
       first = true;
       onFirst();
+      app.remindBackup();
       return;
     }
     reconcile(false);
@@ -2025,7 +2026,9 @@ const Cloud = (() => {
   }
   /* Antes de cerrar sesión: sube lo que falte (4 s como máximo) y dice cuántos cambios siguen sin subir */
   async function pendingToLeave() {
-    if (!accountsMode() || otherCode) return 0;
+    return !accountsMode() || otherCode ? 0 : flush();
+  }
+  async function flush() {
     if (ready && connected && !paused) {
       clearTimeout(pushT);
       push();
@@ -2501,6 +2504,7 @@ const Cloud = (() => {
           })
           .join("") +
         '<button class="btn btn-outline btn-sm" style="margin-top:.4rem" data-act="clearAlerts">Borrar lista</button></div>';
+    if (admin) h += app.backupCard();
     if (admin && auth) {
       h += `<div class="sync-sep">
           </div>
@@ -2716,7 +2720,73 @@ const Cloud = (() => {
     } catch (e) {}
   }
 
+  /* ---------- copia de seguridad (js/app/backup.js) ---------- */
+  /* Tamaño máximo de cada registro: el mismo de firebase-reglas-3.json (50 000 los demás) */
+  const MAX_LEN = {
+    clients: 1e4,
+    activityLog: 1e4,
+    openOrders: 1e4,
+    orderItems: 1e4,
+    products: 15e5,
+    settings: 5e5,
+    turnos: 1e3,
+  };
+  /* Lo que hay AHORA en la nube, cierres incluidos, o { error }. Los nodos ya se escuchan; los cierres se
+     piden al servidor, y cuando responde también ha llegado todo lo anterior. */
+  async function snapshot() {
+    const off = { error: "No hay conexión con la nube. Conéctate a internet y vuelve a intentarlo." };
+    const online = () => !!(ref && ready && connected && !paused && !otherCode);
+    if (!app || app.currentRole !== "admin") return { error: "Solo el administrador puede hacer esto." };
+    if (!online()) return off;
+    if (readDenied.size || denied.size)
+      return { error: "Tu cuenta no puede leer todos los datos del negocio: la copia quedaría incompleta." };
+    const left = await flush();
+    if (!online()) return off;
+    if (left)
+      return {
+        error: `Este equipo tiene ${plural(left, "cambio", "cambios")} sin subir a la nube. Pulsa «Reintentar» y prueba de nuevo.`,
+      };
+    let watch;
+    /* Sin internet la lectura nunca responde: se deja de esperar apenas se pierde la conexión */
+    const lost = new Promise((res) => (watch = setInterval(() => online() || res(), 1000)));
+    try {
+      const snap = await withTimeout(Promise.race([ref.child("archives").once("value"), lost]), 120000);
+      return snap && online() ? { nodes: { ...R }, archives: snap.val() || {} } : off;
+    } catch (e) {
+      return { error: oops("No se pudieron leer los cierres de la nube. Revisa tu conexión y vuelve a intentarlo.", e) };
+    } finally {
+      clearInterval(watch);
+    }
+  }
+  /* Registro de un archivo, saneado igual que uno de la nube: { k: clave, e: registro, str: lo que se guarda },
+     o null si no sirve o si las reglas no lo aceptarían. */
+  function checkRec(c, str) {
+    try {
+      if (typeof str !== "string") return null;
+      const k = key(JSON.parse(str).id);
+      const e = parseRec(c, k, str);
+      if (!e || e.id == null || k in {}) return null;
+      const out = ser(e, c);
+      return out.length > (MAX_LEN[c] || 5e4) || /"__proto__"\s*:/.test(out) ? null : { k, e, str: out };
+    } catch (x) {
+      return null;
+    }
+  }
+  /* Escritura directa { ruta: valor }, todo o nada. Los equipos, también este, la reciben como un cambio de otro. */
+  const write = (up) => withTimeout(ref.update(up), 60000);
+  /* El número de factura solo sube, aunque otra caja esté cobrando en este momento */
+  const raiseInvoice = (n) =>
+    withTimeout(ref.child("cnt/inv").transaction((v) => (+v >= n ? undefined : n)), 20000);
+
   return {
+    COLS,
+    CFG_KEYS,
+    CNT_KEYS: Object.keys(CNT),
+    snapshot,
+    checkRec,
+    has: inRemote,
+    write,
+    raiseInvoice,
     start,
     schedulePush,
     tick,
