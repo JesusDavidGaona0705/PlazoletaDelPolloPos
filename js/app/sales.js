@@ -134,6 +134,7 @@ Object.assign(POSApp.prototype, {
     s.change = 0;
     s.status = "pagado";
     s.timestamp = Utils.now();
+    this.stampPaid(s);
     this.state.sales.push(s);
     this.state.pendingSales.splice(idx, 1);
     this.hideModal("payPendingModal");
@@ -545,9 +546,12 @@ Object.assign(POSApp.prototype, {
     else s.change = 0;
     if (wasPending && st === "pagado") {
       s.timestamp = Utils.now();
+      this.stampPaid(s);
       S.pendingSales = S.pendingSales.filter((x) => x.id !== s.id);
       S.sales.push(s);
     } else if (!wasPending && st === "pendiente") {
+      delete s.paidBy;
+      delete s.paidById;
       S.sales = S.sales.filter((x) => x.id !== s.id);
       S.pendingSales.push(s);
     }
@@ -720,6 +724,7 @@ Object.assign(POSApp.prototype, {
   },
 
   printAllSales() {
+    if (this.currentRole !== "admin") return Toast.error("Solo admin");
     const all = [...this.state.sales].reverse();
     const m = (n) => Utils.formatCurrency(n);
     const metodo = (p) =>
@@ -737,6 +742,7 @@ Object.assign(POSApp.prototype, {
   },
 
   exportSalesCSV() {
+    if (this.currentRole !== "admin") return Toast.error("Solo admin");
     const rows = [["Fecha", "Cliente", "Items", "Metodo", "Total", "Domicilio"]];
     [...this.state.sales]
       .reverse()
@@ -756,7 +762,9 @@ Object.assign(POSApp.prototype, {
 
   renderRecentSales() {
     const c = document.getElementById("recentSalesList");
-    const r = this.state.sales.slice(-5).reverse();
+    /* La empleada solo ve las suyas (conteo de caja a ciegas) */
+    const mine = this.currentRole === "admin" ? this.state.sales : (this.mySales() || { sales: [] }).sales;
+    const r = mine.slice(-5).reverse();
     if (r.length === 0) {
       c.innerHTML =
         '<div class="empty-state"><i class="ic ic-receipt"></i><p>Sin ventas</p></div>';
@@ -1028,6 +1036,7 @@ Object.assign(POSApp.prototype, {
       saleIds: r.plan.map((p) => p.sale.id),
       applied: r.plan.map((p) => ({ id: p.sale.id, m: p.take })),
     };
+    if (this.accountUid) abono.userId = this.accountUid;
     let closed = 0;
     r.plan.forEach((p) => {
       const s = p.sale;
@@ -1041,6 +1050,7 @@ Object.assign(POSApp.prototype, {
         s.change = 0;
         s.status = "pagado";
         s.timestamp = now;
+        this.stampPaid(s);
         this.state.sales.push(s);
         this.state.pendingSales = this.state.pendingSales.filter((x) => x.id !== s.id);
         closed++;

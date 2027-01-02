@@ -2,6 +2,7 @@
 
 Object.assign(POSApp.prototype, {
   toggleVentasDesglose() {
+    if (this.currentRole !== "admin") return;
     this.ventasDesgloseOpen = !this.ventasDesgloseOpen;
     this.ventasMetodo = null;
     this.paintVentasDesglose();
@@ -293,19 +294,29 @@ ${(S.abonos || []).length ? `<h2>Abonos a deudas</h2>
       Utils.formatChickens(c);
     const cb = document.getElementById("cookBtn");
     if (cb) cb.disabled = r <= 0;
-    /* Lo cobrado hoy: ventas + abonos a deudas, separado por método */
-    const T = this.dayTotals();
-    const tv = T.ventas,
-      te = T.efectivo,
-      tt = T.transferencia;
-    document.getElementById("dashVentas").textContent =
-      Utils.formatCurrency(tv);
-    document.getElementById("ventasEfectivo").textContent =
-      Utils.formatCurrency(te);
-    document.getElementById("ventasTransferencia").textContent =
-      Utils.formatCurrency(tt);
-    document.getElementById("dashTransacciones").textContent =
-      Utils.formatNumber(this.state.sales.length);
+    /* Lo cobrado hoy: ventas + abonos a deudas, separado por método. La empleada solo ve lo suyo y sin
+       separar el efectivo: al entregar el turno cuenta la caja a ciegas. */
+    const admin = this.currentRole === "admin",
+      T = admin ? this.dayTotals() : null,
+      my = admin ? null : this.mySales(),
+      money = (id, v) => (document.getElementById(id).textContent = Utils.formatCurrency(v));
+    ["ventasCard", "transCard"].forEach(
+      (id) => (document.getElementById(id).style.display = admin || my ? "" : "none"),
+    );
+    document.getElementById("ventasCard").classList.toggle("card-clickable", admin);
+    document.getElementById("ventasToggle").style.display = admin ? "" : "none";
+    document.getElementById("ventasTitle").textContent = admin ? "Ventas de hoy" : "Mis ventas de hoy";
+    document.getElementById("recentTitle").textContent = admin ? "Últimas ventas" : "Mis últimas ventas";
+    money("dashVentas", admin ? T.ventas : my ? my.total : 0);
+    document.getElementById("dashTransacciones").textContent = Utils.formatNumber(
+      (admin ? this.state : my || { sales: [] }).sales.length,
+    );
+    if (admin) {
+      money("ventasEfectivo", T.efectivo);
+      money("ventasTransferencia", T.transferencia);
+      money("cashExpected", T.esperado);
+      money("cashFund", this.state.cashFund);
+    } else this.ventasDesgloseOpen = false;
     const ps = this.chickensSoldSplit();
     document.getElementById("dashPollosVendidos").textContent =
       Utils.formatChickens(ps.total);
@@ -336,12 +347,6 @@ ${(S.abonos || []).length ? `<h2>Abonos a deudas</h2>
     );
     this.paintVentasDesglose();
     this.fitDashboard();
-    document.getElementById("cashExpected").textContent = Utils.formatCurrency(
-      T.esperado,
-    );
-    document.getElementById("cashFund").textContent = Utils.formatCurrency(
-      this.state.cashFund,
-    );
     const pc = this.state.pendingSales.length;
     ["pendingBadge", "pendingBadgeCash"].forEach((id) => {
       const b = document.getElementById(id);

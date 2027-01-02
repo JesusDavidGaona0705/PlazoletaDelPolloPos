@@ -15,6 +15,7 @@ const Cloud = (() => {
     "settings",
     "openOrders",
     "orderItems",
+    "turnos",
   ];
   const CFG_KEYS = ["dailyGoal", "cashFund"];
   const CNT = {
@@ -42,10 +43,11 @@ const Cloud = (() => {
     cnt: "rw",
     openOrders: "rw",
     orderItems: "rw",
+    turnos: "create",
   };
   const empMode = (n) => EMP_MODE[n] || "none";
   /* Solo los lee el administrador: un equipo con empleado no los pide ni los guarda */
-  const PRIV = ["expenses", "arqueos"];
+  const PRIV = ["expenses", "arqueos", "turnos"];
   /* Una creación rechazada se vuelve a intentar pasado este tiempo (o al reconectar / «Reintentar») */
   const RETRY_MS = 60000;
   const LABEL = {
@@ -86,6 +88,8 @@ const Cloud = (() => {
     me = null,
     accountsCloud = false,
     staffKnown = false,
+    meUid = null /* de quién son «me» y «staffKnown» */,
+    switching = false /* cambiando de persona: nadie más toca la sesión */,
     dbStarted = false,
     booted = false,
     offset = 0;
@@ -535,12 +539,16 @@ const Cloud = (() => {
     clients: "clientes",
     openOrders: "mesas",
     orderItems: "pedidos de mesa",
+    turnos: "turnos de caja",
   };
   let permNote = "";
   function noteDenied() {
     const list = Array.from(readDenied).map((n) => NODE_LABEL[n] || n);
     permNote =
-      "Tu cuenta no tiene permiso para ver: " + list.join(", ") + ". Lo demás sí se sincroniza.";
+      "Tu cuenta no tiene permiso para ver: " +
+      list.join(", ") +
+      ". Lo demás sí se sincroniza." +
+      (readDenied.has("turnos") ? " Falta pegar las reglas nuevas en Firebase (LEEME, paso 3)." : "");
     if (modalOpen()) renderModal();
     clearTimeout(noteDenied.t);
     noteDenied.t = setTimeout(() => {
@@ -588,6 +596,7 @@ const Cloud = (() => {
       e.items.forEach((i) => delete i.image);
       if (e.invoiceName != null) e.invoiceName = String(e.invoiceName).slice(0, 40);
       e.abonado = Math.max(0, +e.abonado || 0);
+      ["by", "byId", "paidBy", "paidById"].forEach((k) => asText(e, k));
       /* Domicilio (2.11.0): se normaliza SOLO si la venta lo trae. Nunca se agrega a las demás: un
          campo nuevo por defecto cambiaría su huella y parecería una modificación por subir. */
       if ("delivery" in e) {
@@ -610,6 +619,7 @@ const Cloud = (() => {
       e.mixtoEfectivo = Math.max(0, +e.mixtoEfectivo || 0);
       e.timestamp = +e.timestamp || 0;
       e.user = String(e.user || "").slice(0, 40);
+      asText(e, "userId");
       e.clientName = String(e.clientName || "").slice(0, 60);
       e.saleIds = (Array.isArray(e.saleIds) ? e.saleIds : [])
         .filter((x) => SAFE_ID.test(String(x)))
@@ -617,6 +627,13 @@ const Cloud = (() => {
       e.applied = (Array.isArray(e.applied) ? e.applied : [])
         .filter((x) => x && SAFE_ID.test(String(x.id)))
         .map((x) => ({ id: String(x.id), m: +x.m || 0 }));
+    }
+    if (c === "expenses") asText(e, "userId");
+    if (c === "turnos") {
+      if (!/_\d+_[if]$/.test(e.id)) return null;
+      asText(e, "name");
+      /* Dinero contado: un valor dañado se descarta, no se convierte en 0 */
+      if (!(Number.isFinite(e.monto) && e.monto >= 0 && e.timestamp > 0)) return null;
     }
     if (c === "products") {
       if (e.subgroup != null) {
@@ -1250,18 +1267,77 @@ const Cloud = (() => {
      parecería un borrado). Lo que aún no ha subido se conserva. */
   function dropPriv() {
     let n = 0;
+    const keep = new Set();
     PRIV.forEach((c) => {
       app.state[c] = (app.state[c] || []).filter((e) => {
         const p = c + "/" + key(e.id);
-        if (shadow[p] !== hash(ser(e, c))) return true;
+        if (shadow[p] !== hash(ser(e, c))) {
+          keep.add(p);
+          return true;
+        }
         delete shadow[p];
         n++;
         return false;
       });
     });
-    if (!n) return;
-    writeShadow();
-    app.persistLocal();
+    /* Huella sin su registro (la pudo escribir otra pestaña): también se va */
+    Object.keys(shadow).forEach((p) => {
+      if (!PRIV.includes(p.split("/")[0]) || keep.has(p)) return;
+      delete shadow[p];
+      n++;
+    });
+    if (n) {
+      writeShadow();
+      app.persistLocal();
+    }
+    dropPrivCopies();
+  }
+  const HAS_PRIV = /"(expenses|arqueosDia|arqueos|turnos)":\[\{/;
+  const archivePriv = (a) => [
+    [a, "expenses"],
+    [a, "arqueosDia"],
+    [a.trimmed || {}, "arqueos"],
+  ];
+  /* Las copias de este equipo también traen gastos y arqueos. De los cierres guardados solo se quita eso
+     (Pronóstico usa lo demás) y solo si el cierre ya está en la nube. */
+  function dropPrivCopies() {
+    if (HAS_PRIV.test(LS("pos_backup_auto") || "")) LSdel("pos_backup_auto");
+    if (!HAS_PRIV.test(LS("archives") || "")) return;
+    const list = Storage_get("archives", []);
+    let n = 0;
+    list.forEach((a) => {
+      if (a && a.enNube)
+        archivePriv(a).forEach(([o, k]) => {
+          if (!o[k] || !o[k].length) return;
+          o[k] = [];
+          n++;
+        });
+    });
+    if (n) Storage_set("archives", list);
+  }
+  function markArchived(ids) {
+    const list = Storage_get("archives", []);
+    list.forEach((a) => {
+      if (a && ids.includes(a.archivedAt)) a.enNube = true;
+    });
+    Storage_set("archives", list);
+  }
+  /* Cierres de versiones anteriores: no quedó anotado si llegaron a la nube, así que se pregunta una vez */
+  async function checkArchives() {
+    if (dbRole !== "admin" || !connected || !HAS_PRIV.test(LS("archives") || "")) return;
+    const ids = Storage_get("archives", [])
+      .filter((a) => a && !a.enNube && archivePriv(a).some(([o, k]) => o[k] && o[k].length))
+      .map((a) => a.archivedAt);
+    const found = [];
+    await Promise.all(
+      ids.map((id) =>
+        withTimeout(ref.child("archives/" + id).once("value"), 8000).then(
+          (s) => s.exists() && found.push(id),
+          () => {},
+        ),
+      ),
+    );
+    if (found.length) markArchived(found);
   }
   const failListen = (e) => {
     listenFailed = true;
@@ -1346,10 +1422,12 @@ const Cloud = (() => {
       () => {},
     );
     if (emailUser())
-      ref.child("staff/" + user.uid).on(
+      ref.child("staff/" + dbUid).on(
         "value",
         (snap) => {
+          if (!user || user.uid !== dbUid) return;
           me = snap.val();
+          meUid = dbUid;
           staffKnown = true;
           if (app && app.setAccountName) app.setAccountName(me && me.n);
           if (booted) gate();
@@ -1377,7 +1455,7 @@ const Cloud = (() => {
       NODES.concat(["presence", "staff", "accounts", "errors"]).forEach((n) =>
         ref.child(n).off(),
       );
-      if (user) ref.child("staff/" + user.uid).off();
+      if (dbUid) ref.child("staff/" + dbUid).off();
       db.ref(".info/connected").off();
     } catch (e) {}
     dbStarted = false;
@@ -1407,7 +1485,14 @@ const Cloud = (() => {
         return Promise.resolve(null);
       }
     };
-    const mail = emailUser();
+    const mail = emailUser(),
+      uid = user.uid;
+    /* Lo que se sabía era de otra persona: si la nube no responde, no se hereda su nombre ni su rol */
+    if (meUid !== uid) {
+      me = null;
+      staffKnown = false;
+      meUid = uid;
+    }
     const [f, m] = await Promise.all([
       quiet(() => ref.child("accounts").once("value")),
       mail ? quiet(() => ref.child("staff/" + user.uid).once("value")) : null,
@@ -1416,6 +1501,7 @@ const Cloud = (() => {
       accountsCloud = true;
       LSset("pos_accounts", "1");
     }
+    if (!user || user.uid !== uid) return;
     staffKnown = mail ? !!m : !!f;
     if (mail && m) me = m.val();
   }
@@ -1472,13 +1558,14 @@ const Cloud = (() => {
     SSset("pos_chosen_uid", null);
     LSdel("pos_chosen_uid");
     LSdel(SESSION_KEY);
+    notified.clear();
   }
   /* Rol de la última vez: permite abrir la app al instante y confirmarlo por detrás */
   function saveSessionCache(role) {
     if (!persistent() || !user || !user.email) return;
     LSset(
       SESSION_KEY,
-      JSON.stringify({ u: user.uid, r: role, e: user.email, n: (me && me.n) || "", s: storeId }),
+      JSON.stringify({ u: user.uid, r: role, e: user.email, n: myName(), s: storeId }),
     );
   }
   function readSessionCache() {
@@ -1508,7 +1595,7 @@ const Cloud = (() => {
     provisional = true;
     provisionalRole = c.r;
     provisionalUid = c.u;
-    app.loginFromCloud(c.r, c.e, c.n);
+    app.loginFromCloud(c.r, c.e, c.n, c.u);
   }
   function syncKeepUI() {
     const row = $("accKeepRow"),
@@ -1549,8 +1636,37 @@ const Cloud = (() => {
       "pos_known_emails",
       JSON.stringify(knownEmails().filter((x) => x !== e)),
     );
+    LSset("pos_known_people", JSON.stringify(people().filter((x) => x.e !== e)));
     if (app && app.renderKnownAccounts) app.renderKnownAccounts();
   }
+  /* Nombre de quienes ya entraron en este equipo: [{u: uid, e: correo, n: nombre}] */
+  function people() {
+    try {
+      const a = JSON.parse(LS("pos_known_people") || "[]");
+      return Array.isArray(a) ? a.filter((x) => x && x.u && x.e) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function rememberPerson() {
+    if (!me || !user) return;
+    const a = people().filter((x) => x.u !== user.uid && x.e !== user.email);
+    a.unshift({ u: user.uid, e: user.email, n: me.n || "" });
+    LSset("pos_known_people", JSON.stringify(a.slice(0, 8)));
+  }
+  /* Mi nombre: el de mi ficha o, si la nube no respondió, el que se supo antes en este equipo */
+  const myName = () =>
+    me ? me.n || "" : (people().find((x) => user && x.u === user.uid) || {}).n || "";
+  /* Para «Cambiar de persona»: los demás que ya entraron aquí */
+  const knownPeople = () =>
+    knownEmails()
+      .filter((e) => !user || e !== user.email)
+      .map((e) => ({ e, n: (people().find((x) => x.e === e) || {}).n || "" }));
+  const staffName = (uid) => ((staff || {})[uid] || {}).n || "";
+  /* ¿Otra persona usa ese mismo nombre? */
+  const nameTaken = (uid, n) =>
+    people().some((x) => x.u !== uid && x.n === n) ||
+    Object.keys(staff || {}).some((k) => k !== uid && staffName(k) === n);
   /* Decide si se puede entrar: sin cuentas = modo anterior; con cuentas = hace falta sesión con correo y rol */
   function gate() {
     if (!app) return;
@@ -1642,16 +1758,21 @@ const Cloud = (() => {
         Toast.warning("Tu cuenta ya no es de administrador: entraste como empleado");
       if (staffKnown) provisional = false;
       rememberEmail(user.email);
+      rememberPerson();
       denied.clear();
       ensureDb(r);
       try {
-        app.loginFromCloud(r, user.email, me && me.n);
+        app.loginFromCloud(r, user.email, myName(), user.uid);
       } catch (e) {
         report(e); /* no se pudo dibujar algo: la sesión y la sincronización siguen */
       }
       if (r === "admin")
         loadRequests().then(() => {
-          const n = Object.keys(requests).length;
+          /* gate() pasa varias veces: se avisa solo de las solicitudes que no se habían avisado */
+          notified.forEach((u) => u in requests || notified.delete(u));
+          const fresh = Object.keys(requests).filter((u) => !notified.has(u));
+          fresh.forEach((u) => notified.add(u));
+          const n = fresh.length;
           if (n)
             Toast.info(
               n + " solicitud(es) de acceso pendientes (Sincronización)",
@@ -1660,9 +1781,11 @@ const Cloud = (() => {
     }
   }
   function onUser(u) {
+    const other = emailUser() && u && u.uid !== user.uid;
     user = u;
     authSettled = true;
-    if (!booted) return;
+    if (!booted || switching) return;
+    if (other && followSwitch()) return;
     readStaff().then(gate);
   }
   function firstUser() {
@@ -1748,6 +1871,7 @@ const Cloud = (() => {
     "auth/weak-password": "La contraseña debe tener al menos 6 caracteres.",
     "auth/operation-not-allowed": "El acceso con correo no está activado. Mira el LEEME, paso 3.",
     "auth/user-disabled": "Esta cuenta está deshabilitada.",
+    "auth/requires-recent-login": "Cierra sesión, vuelve a entrar e inténtalo de nuevo.",
   };
   const authMsg = (e) =>
     AUTH_MSG[e && e.code] ||
@@ -1948,6 +2072,121 @@ const Cloud = (() => {
     wipe();
     app.reloadPage();
   });
+  /* ---------- cambiar de persona ---------- */
+  /* ¿Qué impide cambiar de persona? "" = nada. Antes sube lo que falte. */
+  async function leaveBlock() {
+    if (!accountsMode() || !emailUser()) return "Primero entra con tu cuenta.";
+    if (otherCode || paused)
+      return "Este equipo no está sincronizando. Toca ☁️ para ver qué pasa antes de cambiar de persona.";
+    if (!auth || !ready || !connected || navigator.onLine === false)
+      return "Sin internet no se puede cambiar de persona. Conéctate y vuelve a intentarlo.";
+    const n = await pendingToLeave();
+    if (rejected.size)
+      return (
+        "La nube no aceptó " +
+        plural(rejected.size, "cambio", "cambios") +
+        " de este equipo. Toca ☁️ para reintentar; si sigue igual, avísale al administrador."
+      );
+    if (n || inflight.size)
+      return (
+        "Hay " +
+        plural(n || 1, "cambio", "cambios") +
+        " sin subir. Espera unos segundos y vuelve a intentarlo. Si no se suben, usa «Cerrar sesión»: quedan guardados aquí."
+      );
+    return "";
+  }
+  /* Cambia la sesión sin borrar los datos del equipo. Devuelve "" (y recarga) o el mensaje para la persona.
+     Si la contraseña no sirve o se cae internet, Firebase conserva la sesión anterior: gate() la reanuda. */
+  async function switchPerson(email, pass) {
+    if (switching) return "Espera un momento…";
+    switching = true;
+    let block;
+    try {
+      await checkArchives();
+      block = await leaveBlock();
+    } catch (e) {
+      block = oops("No se pudo cambiar de persona. Inténtalo de nuevo.", e);
+    }
+    if (block) {
+      switching = false;
+      return block;
+    }
+    app.persistLocal();
+    writeShadow();
+    stopDb();
+    setStatus("connecting");
+    try {
+      await auth.signInWithEmailAndPassword(email, pass);
+    } catch (err) {
+      switching = false;
+      user = auth.currentUser;
+      gate();
+      return authMsg(err);
+    }
+    user = auth.currentUser;
+    await readStaff();
+    const r = myRole();
+    if (!r) {
+      /* Sin permiso (gate envía la solicitud y cierra) o sin poder comprobarlo: no entra nadie */
+      switching = false;
+      expectLogin = true;
+      const msg = "No se pudo comprobar la cuenta. Revisa internet y vuelve a entrar.";
+      if (!staffKnown) app.accountError(msg);
+      gate();
+      return msg;
+    }
+    if (staffKnown) LSset("pos_role_" + user.uid, r);
+    markChosen();
+    saveSessionCache(r);
+    rememberEmail(user.email);
+    rememberPerson();
+    if (r === "employee") dropPriv();
+    app.persistLocal();
+    writeShadow();
+    LSset("pos_switch", user.uid + " " + Date.now()); /* aviso a las otras pestañas */
+    app.reloadPage();
+    return "";
+  }
+  /* Otra pestaña cambió de persona (Firebase comparte la sesión). Lo privado sale de aquí, siempre con su
+     huella. Sin nada a medias se recarga; si falta algo por subir o cobrar, sigue por gate(). */
+  function followSwitch() {
+    if (!app || !app.currentRole) return false;
+    const busy = app.hasWorkInProgress() || unsynced();
+    if (!busy) stopDb();
+    dropPriv();
+    if (busy) return false;
+    switching = true;
+    app.persistLocal();
+    writeShadow();
+    app.reloadPage();
+    return true;
+  }
+  window.addEventListener("storage", (e) => {
+    if (e.key === "pos_switch" && e.newValue && !switching) followSwitch();
+  });
+  /* Cambia mi contraseña. "" = lista; si no, el mensaje. Esta sesión sigue abierta. */
+  async function changePassword(cur, next) {
+    if (!auth || !emailUser() || navigator.onLine === false)
+      return "Necesitas internet para cambiar la contraseña.";
+    try {
+      await user.reauthenticateWithCredential(
+        firebase.auth.EmailAuthProvider.credential(user.email, cur),
+      );
+    } catch (err) {
+      return /invalid-credential|wrong-password/.test(err.code || "")
+        ? "La contraseña actual no es correcta."
+        : authMsg(err);
+    }
+    try {
+      await user.updatePassword(next);
+    } catch (err) {
+      return authMsg(err);
+    }
+    /* Firebase anula las sesiones viejas. Entrar con la clave nueva renueva la de aquí: si no, el SDK a veces
+       se queda con la anulada y cierra la sesión un rato después. Si falla, la clave ya quedó cambiada. */
+    await auth.signInWithEmailAndPassword(user.email, next).catch(() => {});
+    return "";
+  }
   /* «Continuar como …»: usar la sesión que Firebase recordó en este equipo */
   function continueSession() {
     if (!emailUser()) {
@@ -1970,6 +2209,7 @@ const Cloud = (() => {
     if ($("accPass")) $("accPass").value = "";
   }
   let requests = {};
+  const notified = new Set(); /* solicitudes de acceso ya avisadas en esta sesión */
   function loadRequests() {
     if (!ref || !accountsMode()) return Promise.resolve();
     return ref
@@ -2053,6 +2293,7 @@ const Cloud = (() => {
     }
     try {
       user = await createOrReuse(auth, e, p);
+      meUid = user.uid;
       const rec = nm ? { r: "admin", e: e, n: nm } : { r: "admin", e: e };
       await ref.update({
         ["staff/" + user.uid]: rec,
@@ -2465,6 +2706,7 @@ const Cloud = (() => {
         ref
           .child("archives/" + a.archivedAt)
           .set(JSON.stringify(a))
+          .then(() => markArchived([a.archivedAt]))
           .catch((e) => {
             if (isDenied(e))
               Toast.warning(
@@ -2496,6 +2738,12 @@ const Cloud = (() => {
     onLogout,
     continueSession,
     switchAccount,
+    leaveBlock,
+    switchPerson,
+    changePassword,
+    knownPeople,
+    staffName,
+    nameTaken,
     knownEmails,
     forgetEmail,
     createAdmin,

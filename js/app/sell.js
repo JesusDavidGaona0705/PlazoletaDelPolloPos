@@ -770,6 +770,9 @@ Object.assign(POSApp.prototype, {
       Toast.error("Insuficiente");
       return;
     }
+    /* Quién cobra se anota antes de esperar: en ese rato otra pestaña podría cambiar de persona */
+    const by = this.currentUserLabel(),
+      byId = this.accountUid;
     const number = await this.nextInvoiceNumber();
     /* Mientras se pedía el número no cambió nada importante, pero se revisa lo de la mesa otra vez */
     if (src && !this.tableChargeValid(src)) {
@@ -780,7 +783,7 @@ Object.assign(POSApp.prototype, {
     const sale = {
       id: Utils.generateId(),
       number,
-      by: this.currentUserLabel(),
+      by,
       timestamp: Utils.now(),
       customer: customerName,
       clientId: cid || null,
@@ -800,6 +803,7 @@ Object.assign(POSApp.prototype, {
           : 0,
       notes: src ? "" : document.getElementById("orderNotes")?.value || "",
     };
+    if (byId) sale.byId = byId;
     if (src) sale.table = src.label;
     if (invoiceName) sale.invoiceName = invoiceName;
     if (delivery) {

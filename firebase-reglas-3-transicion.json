@@ -165,6 +165,13 @@
             ".validate": "newData.isString() && newData.val().length <= 50000 && (newData.val().replace('.', '_').contains('\"id\":\"' + $id + '\"') || newData.val().contains('\"id\":' + $id + ',') || newData.val().contains('\"id\":' + $id + '}'))"
           }
         },
+        "turnos": {
+          ".read": "auth != null && root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin'",
+          "$id": {
+            ".write": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee' && newData.exists() && $id.beginsWith(auth.uid + '_') && (!data.exists() || data.val() === newData.val())))",
+            ".validate": "newData.isString() && newData.val().length <= 1000 && newData.val().contains('\"id\":\"' + $id + '\"')"
+          }
+        },
         "usageHistory": {
           ".read": "auth != null && (root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'admin' || root.child('pos/principal').child('staff').child(auth.uid).child('r').val() === 'employee')",
           "$id": {

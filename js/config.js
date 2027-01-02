@@ -25,4 +25,4 @@ const FIREBASE_SDK_URL = "https://www.gstatic.com/firebasejs/13.5.1/";
 
 const FIREBASE_SDK_LOCAL = "vendor/firebase/";
 
-const APP_VERSION = "2.14.0";
+const APP_VERSION = "2.15.0";

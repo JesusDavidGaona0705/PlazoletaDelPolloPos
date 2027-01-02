@@ -765,12 +765,31 @@ button {
   }
   .nav-foot {
     display: flex;
+    width: 100%;
     margin-top: auto;
     align-items: center;
     gap: 10px;
-    padding: 12px 8px 2px;
+    padding: 10px 8px;
+    border: 0;
     border-top: 1px solid var(--bd);
+    background: none;
+    color: var(--tx);
+    text-align: left;
+    font: inherit;
     font-size: 13px;
+    cursor: pointer;
+  }
+  .nav-foot:hover {
+    background: var(--bg3);
+  }
+  .nav-foot .ic {
+    color: var(--tx3);
+  }
+  #navWho {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .nav-foot .avatar {
     width: 32px;
@@ -802,8 +821,9 @@ button {
   .header-content {
     padding: 0 24px;
   }
-  .logo img {
-    display: none;
+  .logo img,
+  .header .logout-btn {
+    display: none; /* con el menú lateral, la persona está en su pie */
   }
   .crumb {
     display: block;
@@ -3436,6 +3456,98 @@ h4 > .ic,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Mi cuenta, cambiar de persona y turnos */
+.person-name {
+  margin-bottom: 2px;
+  font-size: 16px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+#switchWho {
+  margin-bottom: 12px;
+}
+.acc-profile .stat-sub {
+  color: var(--tx2);
+}
+.person-sales {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.person-sales strong {
+  font-size: 20px;
+  white-space: nowrap;
+}
+.person-acts {
+  display: grid;
+  gap: 8px;
+}
+.person-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r);
+  background: var(--bg2);
+  color: var(--tx);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.person-row:hover {
+  background: var(--bg3);
+}
+.person-row b,
+.person-row small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.person-row b {
+  font-size: 15px;
+}
+.person-row small {
+  color: var(--tx3);
+  font-size: 13px;
+}
+.form-error {
+  color: var(--danger);
+  font-size: 14px;
+}
+.shift-row {
+  padding: 12px 0;
+  border-top: 1px solid var(--bd);
+}
+.shift-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shift-nums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+}
+.shift-nums dt {
+  color: var(--tx3);
+  font-size: 12px;
+}
+.shift-nums dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.shift-row .warn-box {
+  margin: 8px 0 0;
 }
 .acc-session .btn + .btn {
   margin-top: 8px;

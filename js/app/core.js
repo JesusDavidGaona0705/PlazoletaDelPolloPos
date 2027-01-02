@@ -40,6 +40,7 @@ class POSApp {
       settings: [],
       openOrders: [],
       orderItems: [],
+      turnos: [],
       migrations: {},
       selectedUsageSource: "cooked",
       discountType: "none",
@@ -74,6 +75,7 @@ class POSApp {
     if (!Array.isArray(this.state.openOrders)) this.state.openOrders = [];
     if (!Array.isArray(this.state.orderItems)) this.state.orderItems = [];
     if (!Array.isArray(this.state.abonos)) this.state.abonos = [];
+    if (!Array.isArray(this.state.turnos)) this.state.turnos = [];
     if (!this.state.migrations) this.state.migrations = {};
     this.ensureData(false);
     this.loadTheme();
@@ -187,6 +189,7 @@ class POSApp {
   /* Cerrar porque la persona quiso (X, Cancelar, Escape, fondo o «atrás»). La edición de una factura
      con cambios sin guardar pregunta antes; hideModal() cierra siempre, sin preguntar. */
   dismissModal(id) {
+    if (id === "switchModal" && this._switching) return; /* hasta que entre o falle */
     if (id === "editSaleModal" && this.editSaleDirty()) {
       this.ask(
         {
@@ -202,8 +205,8 @@ class POSApp {
     this.hideModal(id);
   }
 
-  /* Pregunta corta por encima de lo que esté abierto. Sin `cancel` es solo un aviso. */
-  ask({ title, text, ok, cancel }, onOk) {
+  /* Pregunta corta por encima de lo que esté abierto. Sin `cancel` es solo un aviso. `safe`: no borra nada (sin rojo). */
+  ask({ title, text, ok, cancel, safe }, onOk) {
     document.getElementById("askTitle").textContent = title;
     document.getElementById("askText").textContent = text;
     const no = document.getElementById("askCancel");
@@ -211,7 +214,7 @@ class POSApp {
     no.textContent = cancel || "";
     const yes = document.getElementById("askOk");
     yes.textContent = ok;
-    yes.className = "btn " + (cancel ? "btn-danger" : "btn-primary");
+    yes.className = "btn " + (cancel && !safe ? "btn-danger" : "btn-primary");
     yes.onclick = () => {
       yes.onclick = null; /* doble toque: una sola vez */
       this.hideModal("askModal");
@@ -288,9 +291,10 @@ class POSApp {
       this.renderPendingSales();
       this.renderAbonos();
       this.updateArqueoPreview();
-      this.renderArqueos();
+      this.renderShifts();
     }
     if (admin && on("reports")) {
+      this.renderArqueos();
       this.renderActivityLog();
       this.renderReports();
     }

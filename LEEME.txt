@@ -1,4 +1,4 @@
-LA PLAZOLETA DEL POLLO - POS  (versión 2.14.0)
+LA PLAZOLETA DEL POLLO - POS  (versión 2.15.0)
 =============================================
 
 CONTENIDO DE ESTA CARPETA
@@ -8,8 +8,8 @@ CONTENIDO DE ESTA CARPETA
   sw.js, manifest.webmanifest, icons/ ... permiten instalarla como app y abrirla sin internet
   sounds/venta.mp3 ...... sonido al cobrar («Con mucho gusto»); se reemplaza con el mismo nombre
   vendor/ ............... iconos, tipografía y librería de Firebase (copias locales)
-  firebase-reglas-3-transicion.json ... reglas de Firebase para pegar ANTES de publicar la 2.14.0
-  firebase-reglas-3.json .............. reglas de Firebase definitivas (cuando todos tengan la 2.14.0)
+  firebase-reglas-3.json .............. reglas de Firebase definitivas (pegarlas ANTES de publicar la 2.15.0)
+  firebase-reglas-3-transicion.json ... solo si algún equipo sigue en la 2.13.0 o anterior
   vercel.json, .vercelignore .......... protecciones de la página y archivos que no se publican
 
 IMPORTANTE: sube la CARPETA COMPLETA a tu hosting. Si subes solo index.html también
@@ -36,21 +36,22 @@ PASO 2 - CUENTAS
 PASO 3 - REGLAS DE LA BASE DE DATOS (son las que de verdad protegen los datos)
   Se pegan en Firebase -> Realtime Database -> Reglas. Borra lo que haya, pega el archivo completo y
   pulsa "Publicar". Hazlo en este orden:
-  1. ANTES de publicar la 2.14.0: pega firebase-reglas-3-transicion.json.
-     Funciona con la 2.13.0 y con la 2.14.0 a la vez. Haz una venta de prueba con una empleada y mira que
-     te llegue a ti.
-  2. Publica la 2.14.0.
-  3. Cuando TODOS los equipos muestren la versión 2.14.0 (botón de nube, al final), pega
-     firebase-reglas-3.json. Desde ahí solo el administrador puede leer gastos y arqueos.
-  Negocio nuevo sin cuentas: haz primero el paso 2 y enseguida pega firebase-reglas-3.json. Mientras no haya
+  1. ANTES de publicar la 2.15.0: pega firebase-reglas-3.json (el de esta carpeta, que ya trae los turnos).
+     Funciona igual con los equipos que sigan en la 2.14.0. Haz una venta de prueba con una empleada y mira
+     que te llegue a ti.
+  2. Publica la 2.15.0.
+  3. En cada equipo mira que salga la versión 2.15.0 (botón de nube, al final).
+  Si se publica sin pegar las reglas, las ventas siguen subiendo, pero los turnos quedan guardados en el
+  equipo sin subir y la app avisa. Al pegarlas suben solos.
+  Si algún equipo sigue en la 2.13.0 o anterior, usa firebase-reglas-3-transicion.json hasta que se actualice.
+  Negocio nuevo sin cuentas: publica y enseguida pega firebase-reglas-3.json. Mientras no haya
   administrador, el primero que cree una cuenta queda de administrador.
 
   Si algo falla, cómo volver atrás:
-   - Con las reglas definitivas: pega otra vez firebase-reglas-3-transicion.json.
-   - Con las de transición: en GitHub abre el archivo firebase-reglas-2-con-cuentas.json de la versión
-     2.13.0 (historial), cópialo y pégalo.
-   - Con la página: en Vercel -> Deployments -> la versión anterior -> "Promote to Production". Antes pega
-     las reglas de transición.
+   - Con la página: en Vercel -> Deployments -> la versión anterior (2.14.0) -> "Promote to Production".
+     Las reglas nuevas se dejan como están: la 2.14.0 funciona con ellas. Los turnos quedan guardados en la
+     nube, pero la 2.14.0 no los muestra.
+   - Con las reglas: en GitHub abre firebase-reglas-3.json de la versión 2.14.0 (historial) y pégalo.
   Las ventas no se pierden en ningún caso: lo que no se pueda subir queda guardado en el equipo y se
   reintenta solo.
 
@@ -235,6 +236,24 @@ CAMBIOS 2.7.0 (factura en una hoja, vista previa del enlace y varias cajas)
   - REGLAS DE FIREBASE NUEVAS: pega firebase-reglas-2-con-cuentas.json en Firebase → Realtime Database
     → Reglas → Publicar. Los empleados ya no pueden modificar ni borrar ventas ni clientes (solo
     crearlos); cobrar un fiado y las mesas siguen funcionando. Hasta que las pegues todo sigue como antes.
+
+CAMBIOS 2.15.0 (menú de la persona y entrega de turno)
+  - Mi cuenta: toca tu nombre abajo en el menú (en el celular, el botón de la persona arriba a la derecha).
+    Ahí están «Mis ventas de hoy», empezar o entregar turno, cambiar de persona, cambiar tu contraseña y cerrar
+    sesión.
+  - Cambiar de persona: eliges el nombre y escribes la contraseña. Los datos se quedan en el equipo y las mesas
+    abiertas siguen. Necesita internet y que no haya un pedido a medias ni cambios sin subir; si falta algo,
+    dice qué hacer.
+  - Cada venta, abono y gasto guarda quién recibió el dinero. Una venta fiada la cuenta quien la cobró.
+  - Turnos: cada persona cuenta la caja al empezar (base) y al entregar. Es un turno por caja.
+    La empleada no ve cuánto debería haber ni si faltó: solo lo que ella contó.
+  - El administrador ve en Caja -> Turnos la base, lo contado, lo esperado y si faltó, sobró o cuadra. Avisa si
+    dos turnos se cruzan, si la base no es igual al fondo de caja y si alguno sigue abierto.
+  - Antes de cerrar el día, pide que entreguen el turno. Si se cierra con uno abierto, ese queda «Incompleto»
+    porque ya no se puede calcular. Los turnos entregados quedan en Reportes -> Arqueos.
+  - Inicio de la empleada: solo muestra sus ventas. Imprimir la lista y descargar el CSV son del administrador.
+  - El aviso de solicitudes de acceso ya no se repite.
+  - Si cambias tu contraseña, este equipo sigue abierto; en los demás tendrás que entrar de nuevo.
 
 CAMBIOS 2.14.0 (seguridad)
   - Reglas nuevas de Firebase: ver el paso 3. Hay que pegarlas; sin eso la protección queda a medias.

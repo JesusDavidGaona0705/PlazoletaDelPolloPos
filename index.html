@@ -216,8 +216,8 @@
             <i class="ic ic-volume-2"></i>
           </button>
           <button class="theme-toggle" id="themeToggle" aria-label="Cambiar tema" title="Cambiar tema"><i class="ic ic-moon"></i></button>
-          <button class="logout-btn" onclick="app.logout()" title="Salir" aria-label="Salir">
-            <i class="ic ic-log-out"></i>
+          <button class="logout-btn" onclick="app.openPerson()" title="Mi cuenta" aria-label="Mi cuenta: ventas, turno, cambiar de persona o salir" aria-haspopup="dialog">
+            <i class="ic ic-user-round"></i>
           </button>
         </div>
       </div>
@@ -234,7 +234,7 @@
           <div class="dashboard-grid">
             <div class="card card-clickable" id="ventasCard" onclick="app.toggleVentasDesglose()">
               <div class="stat-title">
-                <i class="ic ic-banknote"></i> Ventas de hoy
+                <i class="ic ic-banknote"></i> <span id="ventasTitle">Ventas de hoy</span>
                 <button type="button" class="stat-toggle" id="ventasToggle" aria-expanded="false" aria-controls="ventasDesglose" aria-label="Ver ventas por método de pago">
                   <i class="ic ic-chevron-down" id="ventasChevron"></i>
                 </button>
@@ -252,7 +252,7 @@
                 <div class="mv-box" id="ventasMetodoLista" hidden></div>
               </div>
             </div>
-            <div class="card">
+            <div class="card" id="transCard">
               <div class="stat-title"><i class="ic ic-receipt"></i> Transacciones</div>
               <div class="card-value" id="dashTransacciones">0</div>
             </div>
@@ -327,7 +327,7 @@
 
             <div class="card" id="recentCard">
               <div class="section-header">
-                <h3>Últimas ventas</h3>
+                <h3 id="recentTitle">Últimas ventas</h3>
                 <button class="btn btn-outline btn-sm" onclick="app.showAllSales()">
                   <i class="ic ic-list"></i> Ver todas
                 </button>
@@ -718,6 +718,14 @@
         </div>
 
         <div class="card mb-2">
+          <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-hand-coins"></i> Turnos</h3>
+          <p class="stat-sub" style="margin-bottom: 0.5rem">
+            Todo lo que entró y salió de la caja en cada turno. Si corriges una venta o un gasto, se vuelve a calcular. Los de días cerrados quedan en Reportes, Arqueos.
+          </p>
+          <div id="shiftsList"></div>
+        </div>
+
+        <div class="card mb-2">
           <h3 style="font-size: 0.9rem; margin-bottom: 0.5rem"><i class="ic ic-notebook-pen"></i> Registrar gasto</h3>
           <div class="form-group">
             <label class="form-label">Monto</label
@@ -907,10 +915,11 @@
       <div class="nav-brand"><img src="icons/logo-plazoleta.png" alt="La Plazoleta del Pollo" /></div>
       <div class="nav-label">Operación</div>
       <div class="nav-items" id="navItems"></div>
-      <div class="nav-foot">
-        <span class="avatar" id="navAvatar">E</span>
-        <div class="who"><span id="navWho">Empleado</span><small>La Plazoleta del Pollo</small></div>
-      </div>
+      <button type="button" class="nav-foot" onclick="app.openPerson()" aria-haspopup="dialog" title="Mi cuenta">
+        <span class="avatar" id="navAvatar" aria-hidden="true">E</span>
+        <span class="who"><span id="navWho">Empleado</span><small id="navRole">La Plazoleta del Pollo</small></span>
+        <i class="ic ic-chevron-right" aria-hidden="true"></i>
+      </button>
     </nav>
 
     <div class="modal-overlay" id="cashFundModal" role="dialog" aria-modal="true">
@@ -1627,10 +1636,10 @@
           </button>
         </div>
         <div style="display: flex; gap: 0.4rem; margin-bottom: 0.75rem; flex-wrap: wrap">
-          <button class="btn btn-sm btn-primary" onclick="app.printAllSales()">
+          <button class="btn btn-sm btn-primary admin-only" onclick="app.printAllSales()">
             <i class="ic ic-printer"></i> Imprimir
           </button>
-          <button class="btn btn-sm btn-success" onclick="app.exportSalesCSV()">
+          <button class="btn btn-sm btn-success admin-only" onclick="app.exportSalesCSV()">
             <i class="ic ic-file-spreadsheet"></i> CSV
           </button>
         </div>
@@ -1825,6 +1834,7 @@
         </div>
         <p style="margin-bottom: 0.6rem; font-size: 0.8rem">¿Archivar y empezar un día nuevo? Las ventas, los abonos y los gastos se archivan, los pendientes se conservan y el <b>fondo de caja vuelve a $0</b>.</p>
         <div id="resetOpenTables" class="warn-box" style="display: none"></div>
+        <div id="resetOpenShifts" class="warn-box" hidden></div>
         <div class="form-group">
           <label class="form-label">Crudos para mañana</label
           ><input type="text" class="form-input qty-input" id="leftoverRawForTomorrow" placeholder="0" />
@@ -2043,6 +2053,102 @@
       </div>
     </div>
 
+    <div class="modal-overlay" id="personModal" role="dialog" aria-modal="true" aria-labelledby="personTitle">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 class="modal-title" id="personTitle">Mi cuenta</h3>
+          <button class="modal-close" aria-label="Cerrar" onclick="app.dismissModal('personModal')">
+            &times;
+          </button>
+        </div>
+        <div id="personBody"></div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="passModal" role="dialog" aria-modal="true" aria-labelledby="passTitle">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 class="modal-title" id="passTitle">Cambiar mi contraseña</h3>
+          <button class="modal-close" aria-label="Cerrar" onclick="app.dismissModal('passModal')">
+            &times;
+          </button>
+        </div>
+        <form id="passForm" onsubmit="app.savePassword(event)" novalidate>
+          <input type="email" id="passUser" autocomplete="username" hidden />
+          <div class="form-group">
+            <label class="form-label" for="passCur">Contraseña actual</label
+            ><input type="password" class="form-input" id="passCur" autocomplete="current-password" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="passNew">Contraseña nueva (8 o más caracteres)</label
+            ><input type="password" class="form-input" id="passNew" autocomplete="new-password" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="passRep">Repite la contraseña nueva</label
+            ><input type="password" class="form-input" id="passRep" autocomplete="new-password" />
+          </div>
+          <div class="form-error" id="passError" role="alert" hidden></div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" onclick="app.dismissModal('passModal')">Cancelar</button>
+            <button type="submit" class="btn btn-primary" id="passBtn">Cambiar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="switchModal" role="dialog" aria-modal="true" aria-labelledby="switchTitle">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 class="modal-title" id="switchTitle">Cambiar de persona</h3>
+          <button class="modal-close" aria-label="Cerrar" onclick="app.dismissModal('switchModal')">
+            &times;
+          </button>
+        </div>
+        <div id="switchBlock" role="status" hidden></div>
+        <div id="switchList" hidden></div>
+        <form id="switchForm" onsubmit="app.doSwitch(event)" novalidate hidden>
+          <div class="person-name" id="switchWho"></div>
+          <div class="form-group" id="switchEmailRow">
+            <label class="form-label" for="switchEmail">Correo</label
+            ><input type="email" class="form-input" id="switchEmail" autocomplete="username" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="switchPass">Contraseña</label
+            ><input type="password" class="form-input" id="switchPass" autocomplete="current-password" />
+          </div>
+          <div class="form-error" id="switchError" role="alert" hidden></div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" id="switchBack" onclick="app._switching || app.pickPerson(null)">Volver</button>
+            <button type="submit" class="btn btn-primary" id="switchBtn">Entrar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="shiftModal" role="dialog" aria-modal="true" aria-labelledby="shiftTitle">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 class="modal-title" id="shiftTitle">Empezar turno</h3>
+          <button class="modal-close" aria-label="Cerrar" onclick="app.dismissModal('shiftModal')">
+            &times;
+          </button>
+        </div>
+        <form onsubmit="app.confirmShift(event)" novalidate>
+          <div class="warn-box" id="shiftWarn" hidden></div>
+          <p class="sync-note" id="shiftText"></p>
+          <div class="form-group">
+            <label class="form-label" id="shiftLabel" for="shiftAmount">Efectivo contado</label
+            ><input type="text" class="form-input money-input" id="shiftAmount" inputmode="numeric" autocomplete="off" placeholder="$ 0" />
+          </div>
+          <div class="form-error" id="shiftError" role="alert" hidden></div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" onclick="app.dismissModal('shiftModal')">Cancelar</button>
+            <button type="submit" class="btn btn-primary" id="shiftBtn">Empezar turno</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <div class="cart-bar" id="cartBar">
       <button class="cart-bar-info" onclick="app.scrollToCart()" aria-label="Ver pedido">
         <span class="bar-count">Ver pedido · <span id="cartBarCount">0</span> prod.</span>
@@ -2069,6 +2175,7 @@
     <script src="js/app/sales.js"></script>
     <script src="js/app/chickens.js"></script>
     <script src="js/app/cash.js"></script>
+    <script src="js/app/shifts.js"></script>
     <script src="js/app/clients.js"></script>
     <script src="js/app/receipt.js"></script>
     <script src="js/app/tables.js"></script>

@@ -13,7 +13,7 @@ Object.assign(POSApp.prototype, {
     this.hideModal("cashFundModal");
     this.saveState();
     this.render();
-    this.logActivity(`Fondo: ${Utils.formatCurrency(a)}`);
+    this.logActivity("Fondo de caja cambiado"); /* sin montos: la bitácora la pueden leer las empleadas */
     Toast.success("Guardado");
   },
 
@@ -31,13 +31,16 @@ Object.assign(POSApp.prototype, {
       Toast.error("Categoría");
       return;
     }
-    this.state.expenses.push({
+    const e = {
       id: Utils.generateId(),
       timestamp: Utils.now(),
       amount: a,
       category: cat,
       detail: d,
-    });
+      user: this.currentUserLabel(),
+    };
+    if (this.accountUid) e.userId = this.accountUid;
+    this.state.expenses.push(e);
     document.getElementById("expenseAmount").value = "";
     document.getElementById("expenseDetail").value = "";
     document
@@ -50,18 +53,34 @@ Object.assign(POSApp.prototype, {
     Toast.success("Gasto registrado");
   },
 
+  /* Efectivo que entró y salió de la caja después de «desde» y hasta «hasta», y cuánto debería haber */
+  cashBetween(desde, hasta, base) {
+    const S = this.state;
+    const sum = (list, f) =>
+      (list || []).reduce((t, x) => {
+        const at = +x.timestamp || 0;
+        return at > desde && at <= hasta ? t + f(x) : t;
+      }, 0);
+    const salesCash = sum(S.sales, (s) => this.saleCash(s));
+    const abonosCash = sum(S.abonos, (a) => this.abonoCash(a));
+    const gastos = sum(S.expenses, (e) => e.amount);
+    return { salesCash, abonosCash, gastos, esperado: salesCash + abonosCash - gastos + base };
+  },
+
   /* Efectivo y transferencias del día: ventas cobradas + abonos a deudas. Lo ya abonado no se
      vuelve a contar cuando después se cobra el saldo de la factura (ver saleCash). */
   dayTotals() {
     const S = this.state;
     const sum = (list, f) => (list || []).reduce((t, x) => t + f(x), 0);
-    const salesCash = sum(S.sales, (s) => this.saleCash(s));
+    const { salesCash, abonosCash, gastos, esperado } = this.cashBetween(
+      -Infinity,
+      Infinity,
+      S.cashFund || 0,
+    );
     const salesTransfer = sum(S.sales, (s) => this.saleTransfer(s));
-    const abonosCash = sum(S.abonos, (a) => this.abonoCash(a));
     const abonosTransfer = sum(S.abonos, (a) => this.abonoTransfer(a));
     const efectivo = salesCash + abonosCash;
     const transferencia = salesTransfer + abonosTransfer;
-    const gastos = sum(S.expenses, (e) => e.amount);
     return {
       salesCash,
       salesTransfer,
@@ -71,7 +90,7 @@ Object.assign(POSApp.prototype, {
       transferencia,
       ventas: efectivo + transferencia,
       gastos,
-      esperado: efectivo - gastos + (S.cashFund || 0),
+      esperado,
     };
   },
 
@@ -139,9 +158,7 @@ Object.assign(POSApp.prototype, {
     this.saveState();
     this.render();
     this.updateArqueoPreview();
-    this.logActivity(
-      `Arqueo: ${Utils.formatCurrency(physical)}, diff ${Utils.formatCurrency(diff)}`,
-    );
+    this.logActivity("Arqueo registrado"); /* sin montos: la bitácora la pueden leer las empleadas */
     Toast.success(
       diff === 0
         ? "Perfecto"
@@ -175,6 +192,12 @@ Object.assign(POSApp.prototype, {
         ? `Hay ${open.length} mesa(s) abiertas sin cobrar (${open.map((o) => this.orderLabel(o)).join(", ")}). No se borran: siguen abiertas y cuentan como venta cuando se cobren. Sus pollos ya se descontaron hoy; si mañana se cancelan, vuelven al inventario.`
         : "";
     }
+    const shifts = this.shiftRows().filter((r) => !r.end);
+    const ws = document.getElementById("resetOpenShifts");
+    ws.hidden = !shifts.length;
+    ws.textContent = shifts.length
+      ? `Sin entregar: turno de ${shifts.map((r) => r.name).join(", ")}. Pide que lo entregue antes de cerrar. Si cierras ahora, ese turno sigue abierto, pero ya no se podrá calcular si faltó o sobró dinero.`
+      : "";
     this.showModal("resetDayModal");
   },
 
@@ -196,6 +219,7 @@ Object.assign(POSApp.prototype, {
       Toast.error("Valores inválidos");
       return;
     }
+    this.freezeShifts();
     const cut = Utils.now() - 180 * 864e5;
     const oldStock = this.state.stockHistory.filter(
       (e) => (e.timestamp || 0) < cut,
@@ -363,8 +387,16 @@ Object.assign(POSApp.prototype, {
     }
     const day = (ts) => new Date(ts || 0).toLocaleDateString("en-CA");
     const today = day(Utils.now());
-    const row = (a) =>
+    const shift = (a) =>
       `<div class="sale-item">
+        <div class="sale-info">
+          <div class="sale-id">Turno de ${Utils.sanitizeInput(a.name)}</div>
+          <div class="sale-details">${a.start ? Utils.formatDate(a.start) + " – " : ""}${Utils.formatDate(a.timestamp)} · Contado: ${Utils.formatCurrency(a.physical)}${a.expected == null ? "" : ` · Esperado: ${Utils.formatCurrency(a.expected)}`}${a.note ? " · " + Utils.sanitizeInput(a.note) : ""}</div>
+        </div>
+        ${a.difference == null ? '<span class="pay-tag pending">Incompleto</span>' : this.shiftDiff(a.difference)}
+      </div>`;
+    const row = (a) =>
+      a.name ? shift(a) : `<div class="sale-item">
         <div class="sale-info">
           <div class="sale-id">Arqueo</div>
           <div class="sale-details">${Utils.formatDate(a.timestamp)} · Contado: ${Utils.formatCurrency(a.physical)} · Esperado: ${Utils.formatCurrency(a.expected || 0)}</div>

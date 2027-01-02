@@ -421,7 +421,8 @@ function setupMoneyInputs() {
     input.inputMode = "numeric";
     const update = () => {
       const raw = input.value.replace(/\D/g, "");
-      const formatted = new Intl.NumberFormat(CONFIG.locale).format(raw || "");
+      /* Campo borrado = vacío, no «0»: en un conteo de caja no es lo mismo */
+      const formatted = raw && new Intl.NumberFormat(CONFIG.locale).format(raw);
       const cursor = input.selectionStart || input.value.length;
       const oldLen = input.value.length;
       input.value = formatted;

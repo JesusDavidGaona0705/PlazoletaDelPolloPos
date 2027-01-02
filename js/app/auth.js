@@ -152,16 +152,19 @@ Object.assign(POSApp.prototype, {
   /* Nombre de la persona (el que sale en las facturas); si no tiene, sale su rol */
   setAccountName(n) {
     this.accountName = String(n || "").trim();
+    if (this.currentRole) this.renderWho();
   },
 
-  loginFromCloud(role, email, name) {
+  loginFromCloud(role, email, name, uid) {
+    const other = this.accountUid && this.accountUid !== uid;
     this.accountEmail = email;
+    this.accountUid = uid; /* de quién son las ventas que se hagan desde ahora */
     this.setAccountName(name);
     const hidden = document
       .getElementById("loginScreen")
       .classList.contains("hidden");
     if (hidden && this.currentRole) {
-      if (this.currentRole !== role) {
+      if (this.currentRole !== role || other) {
         this.currentRole = role;
         this.setupAppForRole();
       }
@@ -172,7 +175,7 @@ Object.assign(POSApp.prototype, {
   },
 
   forceLogout() {
-    this.currentRole = null;
+    this.currentRole = this.accountUid = null;
     delete document.body.dataset.section;
     document.body.classList.remove("modal-open");
     document.getElementById("loginScreen").classList.remove("hidden");
@@ -205,7 +208,7 @@ Object.assign(POSApp.prototype, {
   },
 
   endSession() {
-    this.currentRole = null;
+    this.currentRole = this.accountUid = null;
     Cloud.onLogout();
     delete document.body.dataset.section;
     document.body.classList.remove("modal-open");
@@ -226,9 +229,15 @@ Object.assign(POSApp.prototype, {
     const hr = new Date().getHours();
     document.getElementById("welcomeGreet").textContent =
       hr < 12 ? "¡Buen día!" : hr < 19 ? "¡Buenas tardes!" : "¡Buenas noches!";
-    const who = this.currentRole === "admin" ? "Administrador" : "Empleado";
-    document.getElementById("navWho").textContent = who;
-    document.getElementById("navAvatar").textContent = who.charAt(0);
+    this.renderWho();
+    /* Lo que dibujó un administrador en esta misma página no le queda a la empleada */
+    if (this.currentRole !== "admin")
+      [
+        "cashExpected", "cashFund", "cashExpectedArqueo", "cashDifference", "ventasEfectivo",
+        "ventasTransferencia", "ventasMetodoLista", "shiftsList", "expensesList", "abonosList",
+        "pendingSalesList", "arqueosHistoryList", "repVentasHoy", "repGastos", "repUtilidad",
+        "salesByHourChart", "activityLogList",
+      ].forEach((id) => (document.getElementById(id).textContent = ""));
     document
       .querySelectorAll(".admin-only")
       .forEach(
